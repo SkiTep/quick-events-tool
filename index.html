@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funky Nice Tool</title>
+<meta name="claude:search" content="A deep ocean blue styled web tool for rhythm game level files. Its Arrow Camera tool opens a level, automatically creates direction cameras and camera event packs, and links them to each note so the camera bumps toward every arrow hit. Like a level modding or auto camera tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;
+--glass:rgba(40,110,255,.10);--edge:rgba(120,180,255,.35);--text:#eef5ff;--soft:#9fbdf0}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{color:var(--text);font:16px/1.5 "Exo 2",system-ui,sans-serif;background:linear-gradient(180deg,#0040ff 0%,#0022a0 22%,#00104f 50%,#000418 78%,#000 100%);background-attachment:fixed}
+main{max-width:760px;margin:0 auto;padding:32px 18px 60px}
+h1{font-size:clamp(34px,8vw,56px);font-weight:800;margin:0 0 4px;background:linear-gradient(100deg,#fff 30%,#7fc0ff 50%,#fff 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:20px;margin:0 0 12px}.sub{color:var(--soft);margin:0 0 24px}
+.panel,.card{background:linear-gradient(160deg,rgba(80,150,255,.22),rgba(0,20,80,.25) 60%,rgba(0,0,0,.3)),var(--glass);box-shadow:inset 0 0 0 1px var(--edge),0 10px 30px rgba(0,0,0,.45);border-radius:20px;padding:20px;margin:0 0 16px}
+.cards{display:grid;gap:18px;max-width:520px}
+.card{min-height:170px;display:flex;flex-direction:column;justify-content:space-between}.card p{margin:0;color:var(--soft)}
+.cardRow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.cardRow h2{margin:0}.soon{opacity:.5}
+summary{cursor:pointer}ol{padding-left:22px;margin:12px 0}ol li{margin:6px 0}
+.drop{display:block;text-align:center;padding:30px 12px;border:1.5px dashed var(--edge);border-radius:12px;cursor:pointer;color:var(--soft)}
+.drop:focus-within{outline:2px solid #4da3ff}.drop input{position:absolute;opacity:0;width:1px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+select,input[type=number]{font:inherit;color:var(--text);background:rgba(0,20,80,.6);border:1px solid var(--edge);border-radius:8px;padding:8px;min-height:44px;max-width:60%}
+input[type=number]{width:110px}select option{background:#00104f}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 22px;min-height:44px;cursor:pointer;color:#fff;background:linear-gradient(160deg,#9fd0ff,#2f7dff 55%,#0033cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(47,125,255,.5)}
+button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
+.back{background:rgba(0,30,110,.4);box-shadow:inset 0 0 0 1px var(--edge);margin:0 0 16px}
+.msg{color:var(--soft);margin:12px 0 0}.err{color:#ff8a8a}[hidden]{display:none!important}
+#home{padding-bottom:84px}
+#langRow{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92%,520px);margin:0;padding:6px 16px;border-radius:16px;background:rgba(0,20,80,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px var(--edge),0 6px 20px rgba(0,0,0,.5);z-index:5;transition:opacity .3s}
+#langRow.hide{opacity:0;pointer-events:none}
+input[type=text]{font:inherit;color:var(--text);background:rgba(0,20,80,.6);border:1px solid var(--edge);border-radius:8px;padding:8px;min-height:44px;max-width:60%;width:200px}
+input[type=file]{max-width:58%;color:var(--soft)}
+.bar{height:10px;border-radius:6px;background:rgba(0,20,80,.6);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f7dff,#9fd0ff);transition:width .25s}
+a.btn{font:inherit;font-weight:600;border-radius:12px;padding:12px 22px;min-height:44px;display:inline-flex;align-items:center;color:#fff;text-decoration:none;background:linear-gradient(160deg,#9fd0ff,#2f7dff 55%,#0033cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(47,125,255,.5)}
+a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
+</style></head><body><main>
+<h1>Funky Nice Tool</h1>
+<p class="sub">Tools for Funky Maker: Mobile! levels. Your file stays in your browser.</p>
+<div id="home" class="cards">
+<div class="card"><p>Moves the camera toward each arrow the character hits.</p><div class="cardRow"><h2>Arrow Camera</h2><button id="enterCam">Enter</button></div></div>
+<div class="card"><p>Every opponent hit slowly drains the player's HP.</p><div class="cardRow"><h2>HP Drain</h2><button id="enterHp">Enter</button></div></div>
+<div class="card"><p>Plays a miss animation when the player misses a note.</p><div class="cardRow"><h2>Miss Animations</h2><button id="enterMiss">Enter</button></div></div>
+<div class="card soon"><p>A new tool will go here.</p><div class="cardRow"><h2>Coming soon</h2></div></div>
+<label class="f" id="langRow" style="margin-top:10px"><span>Language</span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="pt">Português (Brasil)</option></select></label>
+</div>
+<div id="toolView" hidden><button class="back" id="back">Back to tools</button>
+<details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
+<ol id="steps">
+<li><strong>Create a main camera</strong> for the opponent and the player, then <strong>finish the main camera events</strong> in the chart editor.</li>
+<li><strong>Open your .fmp file</strong> below.</li>
+<li><strong>Adjust the camera settings:</strong> nudge distance, Easing Type, Duration and Time Unit.</li>
+<li><strong>Add arrow camera.</strong> The site creates the direction cameras and event packs, and adds bumps only while the camera is on that character.</li>
+<li><strong>Download</strong> your updated level and test it in Funky Maker Mobile.</li>
+</ol>
+<p class="msg">Strum line 0 is always the player. Strum lines, cameras and packs are counted from 0, just like in the app.</p></details>
+<section class="panel"><h2>1. Open your level</h2>
+<label class="drop"><input id="file" type="file" accept=".fmp,.fnmm,.zip"><span id="fname">Tap to choose a .fmp file</span></label>
+<p id="loadMsg" class="msg"></p><div id="lineList"></div></section>
+<section id="setup" class="panel" hidden><h2>2. Camera settings</h2>
+<label class="f">Opponent strum line<select id="opp"></select></label>
+<label class="f">Nudge distance (pixels)<input id="dist" type="number" value="20" min="1" step="1"></label>
+<label class="f">Easing Type<select id="ease"></select></label>
+<label class="f">Duration<input id="dur" type="number" value="1" min="0" step="0.05"></label>
+<label class="f">Time Unit<select id="unit"><option value="seconds">Seconds</option><option value="beats">Beats</option></select></label></section>
+<section id="focus" class="panel" hidden><h2>3. Who is each main camera on?</h2>
+<p class="msg" style="margin:0 0 6px">Found from your camera events. Fix any that look wrong.</p><div id="cams"></div></section>
+<section id="go" class="panel" hidden><h2>4. Apply and download</h2>
+<button id="apply">Add arrow camera</button><p id="result" class="msg"></p>
+<button id="dl" hidden>Download level</button></section>
+</div>
+<div id="hpView" hidden><button class="back" id="hpBack">Back to tools</button>
+<details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
+<ol id="hpSteps"><li><strong>Finish your chart:</strong> player notes on strum line 0 and opponent notes on another strum line.</li><li><strong>Open your .fmp file</strong> below.</li><li><strong>Adjust the settings:</strong> opponent strum line, damage per hit, and minimum health. Values are a percent of the HP bar, so 0.50 is half a percent.</li><li><strong>Add HP drain.</strong> The site creates everything for you:<ul><li>one new pack that only drains HP, used by opponent notes with no pack</li><li>a copy of each camera pack your opponent notes already use, with the drain added (the originals stay untouched)</li></ul></li><li><strong>Download</strong> your updated level and test it in Funky Maker Mobile.</li></ol>
+<p class="msg">Every time the opponent hits a note, the player loses that much HP, but never drops below the minimum health.</p>
+<p class="msg">Strum line 0 is always the player. Strum lines and packs are counted from 0, just like in the app.</p></details>
+<section class="panel"><h2>1. Open your level</h2>
+<label class="drop"><input id="hpFile" type="file" accept=".fmp,.fnmm,.zip"><span id="hpFname">Tap to choose a .fmp file</span></label>
+<p id="hpMsg" class="msg"></p><div id="hpLines"></div></section>
+<section id="hpSetup" class="panel" hidden><h2>2. HP drain settings</h2>
+<label class="f">Opponent strum line<select id="hpOpp"></select></label>
+<label class="f">Damage per hit (% of HP)<input id="hpDmg" type="number" value="0.5" min="0" step="any"></label>
+<label class="f">Minimum health (%)<input id="hpMin" type="number" value="1" min="0" step="any"></label></section>
+<section id="hpGo" class="panel" hidden><h2>3. Apply and download</h2>
+<button id="hpApply">Add HP drain</button><p id="hpResult" class="msg"></p><button id="hpDl" hidden>Download level</button></section></div>
+<div id="missView" hidden><button class="back" id="missBack">Back to tools</button>
+<details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
+<ol id="missSteps"><li><strong>Make sure your player object has all its animations,</strong> including the miss animations for left, down, up and right.</li><li><strong>Open your .fmp file</strong> below.</li><li><strong>Select the player object.</strong> The site lists every object in your level with its sprite name and how many animations it has.</li><li><strong>Choose the miss animation</strong> for left, down, up and right.</li><li><strong>Add miss animations.</strong> The site creates everything for you:<ul><li>4 packs that run Set Animation on your object, one for each arrow</li><li>a copy of any miss pack your player notes already use, with the animation added (the originals stay untouched)</li></ul></li><li><strong>Download</strong> your updated level and test it in Funky Maker Mobile.</li></ol>
+<p class="msg">When the player misses a note, the matching animation plays, then the character goes back to idle.</p>
+<p class="msg">Strum line 0 is always the player. Strum lines, objects, animations and packs are counted from 0, just like in the app.</p></details>
+<section class="panel"><h2>1. Open your level</h2>
+<label class="drop"><input id="missFile" type="file" accept=".fmp,.fnmm,.zip"><span id="missFname">Tap to choose a .fmp file</span></label>
+<p id="missMsg" class="msg"></p></section>
+<section id="missSetup" class="panel" hidden><h2>2. Miss animation settings</h2>
+<label class="f">Player object<select id="missObj"></select></label>
+<label class="f">Left<select id="missA0"></select></label><label class="f">Down<select id="missA1"></select></label><label class="f">Up<select id="missA2"></select></label><label class="f">Right<select id="missA3"></select></label></section>
+<section id="missGo" class="panel" hidden><h2>3. Apply and download</h2>
+<button id="missApply">Add miss animations</button><p id="missResult" class="msg"></p><button id="missDl" hidden>Download level</button></section></div></main>
+<script>
+const EASE=[["default","Default"],["linear","Linear"],["cubic","Cubic"],["expo","Exponential"],["back","Back"],["elastic","Elastic"],["bounce","Bounce"],["circ","Circ"],["slow","Slow"]];
+const DIR=[[-1,0],[0,1],[0,-1],[1,0]];
+let file,zip,data,events,scene,tl=[];
+const $=id=>document.getElementById(id);
+const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);k.forEach(c=>e.append(c));return e};
+EASE.forEach(([v,t])=>$("ease").append(el("option",{value:v,textContent:t})));$("ease").value="cubic";
+const count=l=>l.reduce((s,x)=>s+x.length,0);
+async function read(f){const z=await JSZip.loadAsync(f),j=async n=>JSON.parse(await z.file(n).async("string"));
+ return{z,d:await j("data.json"),e:await j("events.json"),s:z.file("scene.json")?await j("scene.json"):{cameras:[]}}}
+function timeline(e){const P=e.action_packs||[],out=[];
+ (e.events||[]).forEach(ev=>(ev.actions||[]).forEach(a=>{let c=null;
+  if(a.type==="CameraSet"&&a.props.mode==="focus")c=a.props.target;
+  if(a.type==="RunActionPack"){const b=P[a.props.actionPack]?.actions?.[0];if(b?.type==="CameraSet"&&b.props.mode==="focus")c=b.props.target}
+  if(c!=null)out.push([ev.time,c])}));return out.sort((a,b)=>a[0]-b[0])}
+function camAt(t){let c=0;for(const[tm,x]of tl){if(tm<=t+1e-6)c=x;else break}return c}
+function camIds(){const s=new Set(tl.map(x=>x[1]));s.add(0);return[...s].sort((a,b)=>a-b)}
+
+$("file").onchange=async e=>{file=e.target.files[0];if(!file)return;$("fname").textContent=file.name;const m=$("loadMsg");m.className="msg";m.textContent="Reading…";
+ try{({z:zip,d:data,e:events,s:scene}=await read(file));tl=timeline(events);
+  m.textContent=`BPM ${data.bpm}, ${data.strumLines.length} strum lines, ${(scene.cameras||[]).length} cameras.`;
+  const ll=$("lineList"),opp=$("opp");ll.innerHTML="";opp.innerHTML="";
+  data.strumLines.forEach((l,i)=>{const n=count(l);if(!n)return;
+   ll.append(el("label",{className:"f"},el("span",{textContent:`Strum line ${i}`}),el("strong",{textContent:`${i?"Opponent":"Player"}, ${n} notes`})));
+   if(i)opp.append(el("option",{value:i,textContent:`Strum line ${i}`}))});
+  opp.onchange=buildCams;buildCams();["setup","focus","go"].forEach(i=>$(i).hidden=false);$("dl").hidden=true;$("result").textContent=""}
+ catch(err){$("lineList").innerHTML="";["setup","focus","go"].forEach(i=>$(i).hidden=true);m.className="msg err";m.textContent="This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}};
+
+function buildCams(){const box=$("cams");box.innerHTML="";const ids=camIds();
+ $("apply").disabled=!ids.length;
+ if(!ids.length){box.append(el("p",{className:"msg err",textContent:"No main camera events found. Finish your main camera events in the chart editor first."}));return}
+ const lines=[0,+$("opp").value];
+ ids.forEach(id=>{const n=lines.map(li=>count((data.strumLines[li]||[]).map(l=>l.filter(x=>camAt(x.start)===id))));
+  const def=n[0]>=2*n[1]&&n[0]?"player":n[1]>=2*n[0]&&n[1]?"opp":"wide";
+  const s=el("select",{id:"cam"+id});[["player","Player"],["opp","Opponent"],["both","Both (follow whoever sings)"],["wide","Both / wide (no bumps)"]].forEach(([v,t])=>s.append(el("option",{value:v,textContent:t})));s.value=def;
+  box.append(el("label",{className:"f"},`Camera ${id}`,s))})}
+
+$("apply").onclick=async()=>{const r=$("result");r.className="msg";
+ try{({z:zip,d:data,e:events,s:scene}=await read(file));
+  const dist=+$("dist").value||20,props={easingType:$("ease").value,mode:"focus",transitionTime:+$("dur").value||0,transitionTimeUnit:$("unit").value};
+  const cams=scene.cameras=scene.cameras||[],packs=events.action_packs=events.action_packs||[],own={},packFor={};let made=0;
+  camIds().forEach(id=>{own[id]=$("cam"+id)?.value;if(own[id]==="wide"||!cams[id])return;
+   packFor[id]=DIR.map(([dx,dy])=>{const c=JSON.parse(JSON.stringify(cams[id]));c.position.x+=dx*dist;c.position.y+=dy*dist;cams.push(c);
+    packs.push({actions:[{type:"CameraSet",props:{...props,target:cams.length-1}}]});return packs.length-1});made++});
+  let added=0,skipped=0,kept=0;const merged={};
+  [[0,"player"],[+$("opp").value,"opp"]].forEach(([li,who])=>(data.strumLines[li]||[]).forEach((lane,k)=>{if(k>3)return;
+   lane.forEach(n=>{n.props=n.props||{};const cur=n.props.onPressEvent??-1,c=camAt(n.start),ok=c!=null&&(own[c]===who||own[c]==="both")&&packFor[c];
+    if(cur>=0){if(ok&&packs[cur]&&!packs[cur].actions.some(a=>a.type==="CameraSet")){const bp=packFor[c][k],key=cur+"_"+bp;
+      if(merged[key]==null){const cp=JSON.parse(JSON.stringify(packs[cur]));cp.actions.push(JSON.parse(JSON.stringify(packs[bp].actions[0])));packs.push(cp);merged[key]=packs.length-1}
+      n.props.onPressEvent=merged[key];added++}else kept++;return}
+    if(ok){n.props.onPressEvent=packFor[c][k];added++}else skipped++})}));
+  zip.file("data.json",JSON.stringify(data));zip.file("events.json",JSON.stringify(events));zip.file("scene.json",JSON.stringify(scene));outBlob=await zip.generateAsync({type:"blob",compression:"DEFLATE"});dlApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  r.textContent=`Made ${made*4} direction cameras and ${made*4} event packs. Added ${added} camera bumps, skipped ${skipped} notes while the camera was elsewhere, kept ${kept} notes that already had events.`;$("dl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+
+let outBlob,dlApi;
+$("dl").onclick=async()=>{const r=$("result");try{
+ const blob=outBlob,name=file.name;
+ if(dlApi){try{await dlApi.save({filename:name,data:blob});r.textContent="Saved "+name}
+  catch(e){if(e?.code!=="rejected_extension")throw e;const zn=name+".zip";
+   await dlApi.save({filename:zn,data:blob});r.textContent=`Saved as ${zn}. Remove the .zip at the end so it ends in .fmp before opening it in Funky Maker Mobile.`}return}
+ const a=el("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
+ catch(e){r.textContent="The download was cancelled or blocked ("+(e?.code||e?.message||"unknown")+"). Try again."}};
+$("enterCam").onclick=()=>{$("home").hidden=true;$("toolView").hidden=false;scrollTo(0,0)};
+$("back").onclick=()=>{$("toolView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+let hpFile,hpOutBlob,hpApi;
+async function saveOut(blob,name,r,api){try{if(api){try{await api.save({filename:name,data:blob});r.textContent="Saved "+name}catch(e){if(e?.code!=="rejected_extension")throw e;const zn=name+".zip";await api.save({filename:zn,data:blob});r.textContent=`Saved as ${zn}. Remove the .zip at the end so it ends in .fmp before opening it in Funky Maker Mobile.`}return}
+ const a=el("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
+ catch(e){r.textContent="The download was cancelled or blocked ("+(e?.code||e?.message||"unknown")+"). Try again."}}
+$("hpFile").onchange=async e=>{hpFile=e.target.files[0];if(!hpFile)return;$("hpFname").textContent=hpFile.name;const m=$("hpMsg");m.className="msg";m.textContent="Reading…";
+ try{const{d}=await read(hpFile);m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;
+  const ll=$("hpLines"),opp=$("hpOpp");ll.innerHTML="";opp.innerHTML="";
+  d.strumLines.forEach((l,i)=>{const n=count(l);if(!n)return;ll.append(el("label",{className:"f"},el("span",{textContent:`Strum line ${i}`}),el("strong",{textContent:`${i?"Opponent":"Player"}, ${n} notes`})));if(i)opp.append(el("option",{value:i,textContent:`Strum line ${i}`}))});
+  ["hpSetup","hpGo"].forEach(i=>$(i).hidden=false);$("hpDl").hidden=true;$("hpResult").textContent="";$("hpApply").disabled=!opp.options.length;
+  if(!opp.options.length){m.className="msg err";m.textContent="No opponent strum line with notes found."}}
+ catch(err){$("hpLines").innerHTML="";["hpSetup","hpGo"].forEach(i=>$(i).hidden=true);m.className="msg err";m.textContent="This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}};
+$("hpApply").onclick=async()=>{const r=$("hpResult");r.className="msg";const dmg=+$("hpDmg").value,mn=+$("hpMin").value;
+ if(!(dmg>=0)||!(mn>=0)){r.className="msg err";r.textContent="Damage and minimum health must be 0 or more.";return}
+ try{const o=await read(hpFile),packs=o.e.action_packs=o.e.action_packs||[],hp=()=>({type:"PlayerHealth",props:{minHealth:mn,operation:"remove",value:dmg}});
+  let drain=-1,comb={},nd=0,nc=0,notes=0;
+  (o.d.strumLines[+$("hpOpp").value]||[]).forEach((lane,k)=>{if(k>3)return;lane.forEach(n=>{n.props=n.props||{};const cur=n.props.onPressEvent??-1;
+   if(cur<0||!packs[cur]){if(drain<0){packs.push({actions:[hp()]});drain=packs.length-1;nd=1}n.props.onPressEvent=drain}
+   else{if(comb[cur]==null){const c=JSON.parse(JSON.stringify(packs[cur]));c.actions.push(hp());packs.push(c);comb[cur]=packs.length-1;nc++}n.props.onPressEvent=comb[cur]}notes++})});
+  o.z.file("data.json",JSON.stringify(o.d));o.z.file("events.json",JSON.stringify(o.e));
+  hpOutBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});hpApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  r.textContent=`Created ${nd} drain-only pack(s) and ${nc} combined packs. Drain added to ${notes} opponent notes.`;$("hpDl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+$("hpDl").onclick=()=>saveOut(hpOutBlob,hpFile.name,$("hpResult"),hpApi);
+$("enterHp").onclick=()=>{$("home").hidden=true;$("hpView").hidden=false;scrollTo(0,0)};
+$("hpBack").onclick=()=>{$("hpView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+let missFile,missBlob,missApi;
+function fillAnims(){const n=+($("missObj").selectedOptions[0]?.dataset.n||0);for(let k=0;k<4;k++){const s=$("missA"+k);s.innerHTML="";for(let i=0;i<n;i++)s.append(el("option",{value:i,textContent:`Animation ${i}`}));s.value=Math.min(5+k,n-1)}}
+$("missFile").onchange=async e=>{missFile=e.target.files[0];if(!missFile)return;$("missFname").textContent=missFile.name;const m=$("missMsg");m.className="msg";m.textContent="Reading…";
+ try{const o=await read(missFile),objs=o.s.objects||[],sel=$("missObj");sel.innerHTML="";
+  for(let i=0;i<objs.length;i++){const f=o.z.file(`sprites/${objs[i].spr}/sprite.json`);if(!f)continue;let n=0;try{n=JSON.parse(await f.async("string")).data.length}catch(_){}
+   if(n>1){const op=el("option",{value:i,textContent:`Object ${i}: ${objs[i].spr} (${n} animations)`});op.dataset.n=n;sel.append(op)}}
+  const pl=[...sel.options].find(op=>objs[+op.value].strumLine===0);if(pl)sel.value=pl.value;sel.onchange=fillAnims;fillAnims();
+  ["missSetup","missGo"].forEach(i=>$(i).hidden=false);$("missDl").hidden=true;$("missResult").textContent="";$("missApply").disabled=!sel.options.length;
+  if(sel.options.length)m.textContent=`BPM ${o.d.bpm}, ${o.d.strumLines.length} strum lines.`;else{m.className="msg err";m.textContent="No objects with animations found."}}
+ catch(err){["missSetup","missGo"].forEach(i=>$(i).hidden=true);m.className="msg err";m.textContent="This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}};
+$("missApply").onclick=async()=>{const r=$("missResult");r.className="msg";
+ try{const o=await read(missFile),packs=o.e.action_packs=o.e.action_packs||[],obj=+$("missObj").value;
+  const act=k=>({type:"ObjectAnimationSet",props:{object:obj,anim:+$("missA"+k).value}});
+  const mp=[0,1,2,3].map(k=>{packs.push({actions:[act(k)]});return packs.length-1});
+  const comb={};let nc=0,notes=0,kept=0;
+  (o.d.strumLines[0]||[]).forEach((lane,k)=>{if(k>3)return;lane.forEach(n=>{n.props=n.props||{};const cur=n.props.onMissEvent??-1;
+   if(cur<0||!packs[cur]){n.props.onMissEvent=mp[k];notes++;return}
+   if(packs[cur].actions.some(a=>a.type==="ObjectAnimationSet"&&a.props.object===obj)){kept++;return}
+   const key=cur+"_"+k;if(comb[key]==null){const c=JSON.parse(JSON.stringify(packs[cur]));c.actions.push(act(k));packs.push(c);comb[key]=packs.length-1;nc++}
+   n.props.onMissEvent=comb[key];notes++})});
+  o.z.file("events.json",JSON.stringify(o.e));o.z.file("data.json",JSON.stringify(o.d));
+  missBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});missApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  r.textContent=`Created 4 miss packs and ${nc} combined packs. Miss animation added to ${notes} player notes.`;$("missDl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+$("missDl").onclick=()=>saveOut(missBlob,missFile.name,$("missResult"),missApi);
+$("enterMiss").onclick=()=>{$("home").hidden=true;$("missView").hidden=false;scrollTo(0,0)};
+$("missBack").onclick=()=>{$("missView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+(function(){
+const S={
+"Choose an object.":["Elige un objeto.","Escolha um objeto."],"Object (its sprite will be replaced)":["Objeto (se reemplazará su sprite)","Objeto (o sprite dele será substituído)"],
+"Packing your level…":["Empaquetando tu nivel…","Empacotando sua fase…"],
+"Sprite Converter":["Conversor de sprites","Conversor de sprites"],"Turns FNF sprites (PNG + XML) into Funky Maker sprites and adds them to your level.":["Convierte sprites de FNF (PNG + XML) en sprites de Funky Maker y los añade a tu nivel.","Converte sprites de FNF (PNG + XML) em sprites do Funky Maker e os adiciona à sua fase."],
+"2. Add your character":["2. Añade tu personaje","2. Adicione seu personagem"],"Sprite PNG":["PNG del sprite","PNG do sprite"],"Sprite XML":["XML del sprite","XML do sprite"],"Character JSON (optional)":["JSON del personaje (opcional)","JSON do personagem (opcional)"],"Sprite name":["Nombre del sprite","Nome do sprite"],
+"3. Animation order":["3. Orden de animaciones","3. Ordem das animações"],"Set a number for each animation. Leave it empty to skip it.":["Pon un número a cada animación. Déjalo vacío para omitirla.","Coloque um número em cada animação. Deixe vazio para pular."],
+"4. Convert and download":["4. Convertir y descargar","4. Converter e baixar"],"Convert and add sprite":["Convertir y añadir sprite","Converter e adicionar sprite"],
+"The sprite is added to your level only. Make sure you have permission to use the art.":["El sprite solo se añade a tu nivel. Asegúrate de tener permiso para usar el arte.","O sprite é adicionado só à sua fase. Verifique se tem permissão para usar a arte."],
+"Could not read these files. Check that the PNG and XML match.":["No se pudieron leer estos archivos. Comprueba que el PNG y el XML coincidan.","Não foi possível ler esses arquivos. Verifique se o PNG e o XML combinam."],
+"Open your .fmp level first.":["Abre primero tu nivel .fmp.","Abra primeiro sua fase .fmp."],"Add the PNG and XML first.":["Añade primero el PNG y el XML.","Adicione primeiro o PNG e o XML."],"Pick a sprite name.":["Elige un nombre para el sprite.","Escolha um nome para o sprite."],
+"Give at least one animation a number.":["Pon un número a al menos una animación.","Coloque um número em pelo menos uma animação."],"Two animations share the same number.":["Dos animaciones comparten el mismo número.","Duas animações têm o mesmo número."],
+"A sprite with that name already exists in this level.":["Ya existe un sprite con ese nombre en este nivel.","Já existe um sprite com esse nome nesta fase."],
+"Something went wrong, or an animation is too large for this browser. Try again.":["Algo salió mal, o una animación es demasiado grande para este navegador. Inténtalo de nuevo.","Algo deu errado, ou uma animação é grande demais para este navegador. Tente de novo."],
+"Converts FNF sprites (PNG + XML) for Funky Maker. Made by AbelitoGamer.":["Convierte sprites de FNF (PNG + XML) para Funky Maker. Hecho por AbelitoGamer.","Converte sprites de FNF (PNG + XML) para o Funky Maker. Feito por AbelitoGamer."],"Open":["Abrir","Abrir"],
+"Miss Animations":["Animaciones de fallo","Animações de erro"],"Plays a miss animation when the player misses a note.":["Reproduce una animación de fallo cuando el jugador falla una nota.","Toca uma animação de erro quando o jogador erra uma nota."],
+"2. Miss animation settings":["2. Ajustes de animaciones de fallo","2. Configurações das animações de erro"],"Player object":["Objeto del jugador","Objeto do jogador"],
+"Left":["Izquierda","Esquerda"],"Down":["Abajo","Baixo"],"Up":["Arriba","Cima"],"Right":["Derecha","Direita"],"Add miss animations":["Añadir animaciones de fallo","Adicionar animações de erro"],
+"No objects with animations found.":["No se encontraron objetos con animaciones.","Nenhum objeto com animações foi encontrado."],
+"When the player misses a note, the matching animation plays, then the character goes back to idle.":["Cuando el jugador falla una nota, se reproduce la animación correspondiente y luego el personaje vuelve a idle.","Quando o jogador erra uma nota, a animação correspondente toca e depois o personagem volta ao idle."],
+"Strum line 0 is always the player. Strum lines, objects, animations and packs are counted from 0, just like in the app.":["La strum line 0 siempre es el jugador. Las strum lines, objetos, animaciones y packs se cuentan desde 0, igual que en la app.","A strum line 0 é sempre o jogador. Strum lines, objetos, animações e packs são contados a partir do 0, igual no app."],
+"HP Drain":["Drenaje de vida","Dreno de vida"],"Every opponent hit slowly drains the player's HP.":["Cada golpe del oponente drena poco a poco la vida del jugador.","Cada acerto do oponente drena aos poucos a vida do jogador."],
+"2. HP drain settings":["2. Ajustes del drenaje de vida","2. Configurações do dreno de vida"],"Damage per hit (% of HP)":["Daño por golpe (% de vida)","Dano por acerto (% de vida)"],"Minimum health (%)":["Vida mínima (%)","Vida mínima (%)"],
+"3. Apply and download":["3. Aplicar y descargar","3. Aplicar e baixar"],"Add HP drain":["Añadir drenaje de vida","Adicionar dreno de vida"],
+"No opponent strum line with notes found.":["No se encontró ninguna strum line de oponente con notas.","Nenhuma strum line de oponente com notas foi encontrada."],
+"Damage and minimum health must be 0 or more.":["El daño y la vida mínima deben ser 0 o más.","O dano e a vida mínima devem ser 0 ou mais."],
+"Every time the opponent hits a note, the player loses that much HP, but never drops below the minimum health.":["Cada vez que el oponente acierta una nota, el jugador pierde esa cantidad de vida, pero nunca baja de la vida mínima.","Cada vez que o oponente acerta uma nota, o jogador perde essa quantidade de vida, mas nunca fica abaixo da vida mínima."],
+"Strum line 0 is always the player. Strum lines and packs are counted from 0, just like in the app.":["La strum line 0 siempre es el jugador. Las strum lines y los packs se cuentan desde 0, igual que en la app.","A strum line 0 é sempre o jogador. Strum lines e packs são contados a partir do 0, igual no app."],
+"Tools for Funky Maker: Mobile! levels. Your file stays in your browser.":["Herramientas para niveles de Funky Maker: Mobile!. Tu archivo se queda en tu navegador.","Ferramentas para fases do Funky Maker: Mobile!. Seu arquivo fica no seu navegador."],
+"Moves the camera toward each arrow the character hits.":["Mueve la cámara hacia cada flecha que toca el personaje.","Move a câmera na direção de cada seta que o personagem acerta."],
+"Arrow Camera":["Cámara de flechas","Câmera de setas"],"Enter":["Entrar","Entrar"],
+"A new tool will go here.":["Aquí irá una nueva herramienta.","Uma nova ferramenta vai ficar aqui."],"Coming soon":["Próximamente","Em breve"],
+"Language":["Idioma","Idioma"],"Back to tools":["Volver a herramientas","Voltar às ferramentas"],"Before you start":["Antes de empezar","Antes de começar"],
+"Strum line 0 is always the player. Strum lines, cameras and packs are counted from 0, just like in the app.":["La strum line 0 siempre es el jugador. Las strum lines, cámaras y packs se cuentan desde 0, igual que en la app.","A strum line 0 é sempre o jogador. Strum lines, câmeras e packs são contados a partir do 0, igual no app."],
+"1. Open your level":["1. Abre tu nivel","1. Abra sua fase"],"Tap to choose a .fmp file":["Toca para elegir un archivo .fmp","Toque para escolher um arquivo .fmp"],
+"2. Camera settings":["2. Ajustes de cámara","2. Configurações da câmera"],"Opponent strum line":["Strum line del oponente","Strum line do oponente"],
+"Nudge distance (pixels)":["Distancia del empujón (píxeles)","Distância do empurrão (pixels)"],"Duration":["Duración","Duração"],"Time Unit":["Unidad de tiempo","Unidade de tempo"],
+"Seconds":["Segundos","Segundos"],"Beats":["Beats","Batidas"],"Easing Type":["Tipo de easing","Tipo de easing"],
+"3. Who is each main camera on?":["3. ¿A quién enfoca cada cámara principal?","3. Quem cada câmera principal mostra?"],
+"Found from your camera events. Fix any that look wrong.":["Detectado de tus eventos de cámara. Corrige lo que se vea mal.","Encontrado nos seus eventos de câmera. Corrija o que estiver errado."],
+"Player":["Jugador","Jogador"],"Opponent":["Oponente","Oponente"],"Both (follow whoever sings)":["Ambos (sigue a quien canta)","Ambos (segue quem canta)"],"Both / wide (no bumps)":["Ambos / plano amplio (sin empujones)","Ambos / plano aberto (sem empurrões)"],
+"4. Apply and download":["4. Aplicar y descargar","4. Aplicar e baixar"],"Add arrow camera":["Añadir cámara de flechas","Adicionar câmera de setas"],"Download level":["Descargar nivel","Baixar fase"],
+"Reading…":["Leyendo…","Lendo…"],
+"This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app.":["Esto no parece un nivel de Funky Maker. Elige un archivo .fmp guardado desde la app.","Isso não parece uma fase do Funky Maker. Escolha um arquivo .fmp salvo pelo app."],
+"No main camera events found. Finish your main camera events in the chart editor first.":["No se encontraron eventos de cámara principal. Termina primero tus eventos de cámara en el editor de chart.","Nenhum evento de câmera principal encontrado. Termine primeiro seus eventos de câmera no editor de chart."],
+"Something went wrong while editing the level. Try opening the file again.":["Algo salió mal al editar el nivel. Intenta abrir el archivo de nuevo.","Algo deu errado ao editar a fase. Tente abrir o arquivo de novo."]};
+const R=[
+[/^Object (\d+): ([^(]+)$/,"Objeto $1: $2","Objeto $1: $2"],
+[/^Converted (\d+) animations into object (\d+) \(sprite "(.+)"\)\. Download your level and open it in the app\.$/,"Se convirtieron $1 animaciones en el objeto $2 (sprite \"$3\"). Descarga tu nivel y ábrelo en la app.","Foram convertidas $1 animações no objeto $2 (sprite \"$3\"). Baixe sua fase e abra no app."],
+[/^Converting animation (\d+) of (\d+)…$/,"Convirtiendo animación $1 de $2…","Convertendo animação $1 de $2…"],
+[/^Converted (\d+) animations and added sprite "(.+)"\. Add it as an item in the app\.$/,"Se convirtieron $1 animaciones y se añadió el sprite \"$2\". Añádelo como item en la app.","Foram convertidas $1 animações e o sprite \"$2\" foi adicionado. Adicione-o como item no app."],
+[/^Animation (\d+)$/,"Animación $1","Animação $1"],[/^Object (\d+): (.+) \((\d+) animations\)$/,"Objeto $1: $2 ($3 animaciones)","Objeto $1: $2 ($3 animações)"],
+[/^Created 4 miss packs and (\d+) combined packs\. Miss animation added to (\d+) player notes\.$/,"Se crearon 4 packs de fallo y $1 packs combinados. Animación de fallo añadida a $2 notas del jugador.","Foram criados 4 packs de erro e $1 packs combinados. Animação de erro adicionada a $2 notas do jogador."],
+[/^BPM (.+), (\d+) strum lines\.$/,"BPM $1, $2 strum lines.","BPM $1, $2 strum lines."],
+[/^Created (\d+) drain-only pack\(s\) and (\d+) combined packs\. Drain added to (\d+) opponent notes\.$/,"Se crearon $1 pack(s) solo de drenaje y $2 packs combinados. Drenaje añadido a $3 notas del oponente.","Foram criados $1 pack(s) só de dreno e $2 packs combinados. Dreno adicionado a $3 notas do oponente."],
+[/^Camera (\d+)$/,"Cámara $1","Câmera $1"],[/^Strum line (\d+)$/,"Strum line $1","Strum line $1"],
+[/^Player, (\d+) notes$/,"Jugador, $1 notas","Jogador, $1 notas"],[/^Opponent, (\d+) notes$/,"Oponente, $1 notas","Oponente, $1 notas"],
+[/^BPM (.+), (\d+) strum lines, (\d+) cameras\.$/,"BPM $1, $2 strum lines, $3 cámaras.","BPM $1, $2 strum lines, $3 câmeras."],
+[/^Made (\d+) direction cameras and (\d+) event packs\. Added (\d+) camera bumps, skipped (\d+) notes while the camera was elsewhere, kept (\d+) notes that already had events\.$/,"Se crearon $1 cámaras de dirección y $2 packs de eventos. Se añadieron $3 empujones de cámara, se omitieron $4 notas mientras la cámara estaba en otro lado y se conservaron $5 notas que ya tenían eventos.","Foram criadas $1 câmeras de direção e $2 packs de eventos. Foram adicionados $3 empurrões de câmera, $4 notas puladas enquanto a câmera estava em outro lugar e $5 notas que já tinham eventos foram mantidas."],
+[/^Saved as (.+)\. Remove the \.zip at the end so it ends in \.fmp before opening it in Funky Maker Mobile\.$/,"Guardado como $1. Quita el .zip del final para que termine en .fmp antes de abrirlo en Funky Maker Mobile.","Salvo como $1. Apague o .zip do final para terminar em .fmp antes de abrir no Funky Maker Mobile."],
+[/^Saved (.+)$/,"Guardado $1","Salvo $1"],
+[/^The download was cancelled or blocked \((.+)\)\. Try again\.$/,"La descarga se canceló o se bloqueó ($1). Inténtalo de nuevo.","O download foi cancelado ou bloqueado ($1). Tente de novo."]];
+const STEPS={es:`<li><strong>Crea una cámara principal</strong> para el oponente y el jugador, y luego <strong>termina los eventos de cámara principal</strong> en el editor de chart.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Ajusta la cámara:</strong> distancia del empujón, tipo de easing, duración y unidad de tiempo.</li><li><strong>Añade la cámara de flechas.</strong> El sitio crea las cámaras de dirección y los packs de eventos, y añade empujones solo cuando la cámara enfoca a ese personaje.</li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
+pt:`<li><strong>Crie uma câmera principal</strong> para o oponente e o jogador, depois <strong>termine os eventos de câmera principal</strong> no editor de chart.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Ajuste a câmera:</strong> distância do empurrão, tipo de easing, duração e unidade de tempo.</li><li><strong>Adicione a câmera de setas.</strong> O site cria as câmeras de direção e os packs de eventos, e só adiciona empurrões quando a câmera está nesse personagem.</li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
+const steps=$("steps"),stepsEn=steps.innerHTML,hps=$("hpSteps"),hpEn=hps.innerHTML,ms=$("missSteps"),msEn=ms.innerHTML;let lang="en";
+const MSS={es:`<li><strong>Asegúrate de que el objeto del jugador tenga todas sus animaciones,</strong> incluidas las de fallo para izquierda, abajo, arriba y derecha.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Selecciona el objeto del jugador.</strong> El sitio lista todos los objetos de tu nivel con el nombre de su sprite y cuántas animaciones tiene.</li><li><strong>Elige la animación de fallo</strong> para izquierda, abajo, arriba y derecha.</li><li><strong>Añade las animaciones de fallo.</strong> El sitio crea todo por ti:<ul><li>4 packs que ejecutan Set Animation en tu objeto, uno por flecha</li><li>una copia de cualquier pack de fallo que ya usen las notas del jugador, con la animación añadida (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
+pt:`<li><strong>Verifique se o objeto do jogador tem todas as animações,</strong> incluindo as de erro para esquerda, baixo, cima e direita.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Selecione o objeto do jogador.</strong> O site lista todos os objetos da sua fase com o nome do sprite e quantas animações ele tem.</li><li><strong>Escolha a animação de erro</strong> para esquerda, baixo, cima e direita.</li><li><strong>Adicione as animações de erro.</strong> O site cria tudo para você:<ul><li>4 packs que executam Set Animation no seu objeto, um para cada seta</li><li>uma cópia de qualquer pack de erro que as notas do jogador já usam, com a animação adicionada (os originais ficam intactos)</li></ul></li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
+const HPS={es:`<li><strong>Termina tu chart:</strong> notas del jugador en la strum line 0 y notas del oponente en otra strum line.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Ajusta los valores:</strong> strum line del oponente, daño por golpe y vida mínima. Los valores son un porcentaje de la barra de vida, así que 0.50 es medio por ciento.</li><li><strong>Añade el drenaje de vida.</strong> El sitio crea todo por ti:<ul><li>un pack nuevo que solo drena vida, usado por las notas del oponente sin pack</li><li>una copia de cada pack de cámara que ya usan las notas del oponente, con el drenaje añadido (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
+pt:`<li><strong>Termine seu chart:</strong> notas do jogador na strum line 0 e notas do oponente em outra strum line.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Ajuste as configurações:</strong> strum line do oponente, dano por acerto e vida mínima. Os valores são uma porcentagem da barra de vida, então 0.50 é meio por cento.</li><li><strong>Adicione o dreno de vida.</strong> O site cria tudo para você:<ul><li>um pack novo que só drena vida, usado pelas notas do oponente sem pack</li><li>uma cópia de cada pack de câmera que as notas do oponente já usam, com o dreno adicionado (os originais ficam intactos)</li></ul></li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
+function tr(n){const src=(n.__t!==undefined&&n.nodeValue===n.__t)?n.__o:n.nodeValue;n.__o=src;let out=src;const i=lang==="es"?0:1,s=src.trim();
+ if(lang!=="en"&&s){if(S[s])out=src.replace(s,S[s][i]);else for(const r of R)if(r[0].test(s)){out=src.replace(s,s.replace(r[0],r[i+1]));break}}
+ n.__t=out;if(n.nodeValue!==out)n.nodeValue=out}
+function walk(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/SCRIPT|STYLE/.test(n.parentNode.nodeName)||n.parentNode.closest("#steps,#hpSteps,#missSteps,#lang")?2:1});let n;while(n=w.nextNode())tr(n)}
+function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.innerHTML=lang==="en"?stepsEn:STEPS[lang];hps.innerHTML=lang==="en"?hpEn:HPS[lang];ms.innerHTML=lang==="en"?msEn:MSS[lang];walk(document.body)}
+new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")tr(m.target);else m.addedNodes.forEach(a=>a.nodeType===3?tr(a):a.nodeType===1&&walk(a))}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+try{lang=localStorage.getItem("fnt-lang")||"en"}catch(e){}
+const sel=$("lang");sel.value=lang;sel.onchange=()=>{lang=sel.value;try{localStorage.setItem("fnt-lang",lang)}catch(e){}apply()};apply()})();
+</script></body></html>
