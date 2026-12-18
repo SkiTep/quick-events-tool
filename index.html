@@ -21,6 +21,16 @@ summary{cursor:pointer}ol{padding-left:22px;margin:12px 0}ol li{margin:6px 0}
 .drop{display:block;text-align:center;padding:30px 12px;border:1.5px dashed var(--edge);border-radius:12px;cursor:pointer;color:var(--soft)}
 .drop:focus-within{outline:2px solid #4da3ff}.drop input{position:absolute;opacity:0;width:1px}
 label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.beatList{height:min(62vh,560px);min-height:260px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;border:1px solid var(--edge);border-radius:12px;background:rgba(0,10,40,.35);scrollbar-color:#4c91ff #061744;touch-action:pan-y}
+.beatTrack{display:flex;flex-direction:column;align-items:stretch;width:100%;padding:0;gap:0}
+.beatGridRow{height:82px;min-height:82px;display:grid;grid-template-columns:42px 82px;border-bottom:1px solid rgba(120,180,255,.30)}
+.beatRuler{display:flex;align-items:center;justify-content:center;background:rgba(0,5,25,.72);border-right:2px solid rgba(120,180,255,.38);color:var(--soft);font-size:10px;font-variant-numeric:tabular-nums}
+.beatRow{width:82px;height:82px;min-width:82px;max-width:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px;border:0;border-right:1px solid rgba(120,180,255,.24);border-radius:0;cursor:pointer;background:rgba(0,20,70,.28);position:relative}
+.beatRow.now{background:rgba(255,211,77,.20);outline:2px solid #ffd34d;outline-offset:-2px}
+.beatDia{width:14px;height:14px;flex:0 0 auto;transform:rotate(45deg);border-radius:2px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px var(--edge)}
+.beatDia.on{background:#ffd34d;box-shadow:inset 0 0 0 1px #fff}
+.beatRow .t{color:var(--soft);font-size:10px;font-variant-numeric:tabular-nums;text-align:center}
+.beatRow .v{font-size:10px;font-weight:600;text-align:center}
 select,input[type=number]{font:inherit;color:var(--text);background:rgba(0,20,80,.6);border:1px solid var(--edge);border-radius:8px;padding:8px;min-height:44px;max-width:60%}
 input[type=number]{width:110px}select option{background:#00104f}
 button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 22px;min-height:44px;cursor:pointer;color:#fff;background:linear-gradient(160deg,#9fd0ff,#2f7dff 55%,#0033cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(47,125,255,.5)}
@@ -40,6 +50,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <div class="card"><p>Moves the camera toward each arrow the character hits.</p><div class="cardRow"><h2>Arrow Camera</h2><button id="enterCam">Enter</button></div></div>
 <div class="card"><p>Every opponent hit slowly drains the player's HP.</p><div class="cardRow"><h2>HP Drain</h2><button id="enterHp">Enter</button></div></div>
 <div class="card"><p>Plays a miss animation when the player misses a note.</p><div class="cardRow"><h2>Miss Animations</h2><button id="enterMiss">Enter</button></div></div>
+<div class="card"><p>Zooms the camera to the beat, and you can change the rhythm partway through the song.</p><div class="cardRow"><h2>BPM Zooms</h2><button id="enterBz">Enter</button></div></div>
 <div class="card soon"><p>A new tool will go here.</p><div class="cardRow"><h2>Coming soon</h2></div></div>
 <a id="suggest" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Suggest an idea</a>
 <label class="f" id="langRow" style="margin-top:10px"><span>Language</span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="pt">Português (Brasil)</option></select></label>
@@ -95,7 +106,33 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <label class="f">Player object<select id="missObj"></select></label>
 <label class="f">Left<select id="missA0"></select></label><label class="f">Down<select id="missA1"></select></label><label class="f">Up<select id="missA2"></select></label><label class="f">Right<select id="missA3"></select></label></section>
 <section id="missGo" class="panel" hidden><h2>3. Apply and download</h2>
-<button id="missApply">Add miss animations</button><p id="missResult" class="msg"></p><button id="missDl" hidden>Download level</button></section></div></main>
+<button id="missApply">Add miss animations</button><p id="missResult" class="msg"></p><button id="missDl" hidden>Download level</button></section></div>
+<div id="bzView" hidden><button class="back" id="bzBack">Back to tools</button>
+<details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
+<ol id="bzSteps"><li><strong>Open your .fmp file</strong> below.</li><li><strong>Set Zoom In and Zoom Out:</strong> each has its own value, duration, time unit and easing type.</li><li><strong>Build the beat pattern:</strong> scroll the vertical timeline and tap a square to set 4 beats, 2 beats, 1 beat or OFF from that point onward.</li><li><strong>Add BPM zooms</strong> and download your updated level.</li></ol>
+<p class="msg">Beats are counted from the very start of the song, using the BPM saved in your level. If the zoom feels off the beat, check that the level's BPM matches your song.</p></details>
+<section class="panel"><h2>1. Open your level</h2>
+<label class="drop"><input id="bzFile" type="file" accept=".fmp,.fnmm,.zip"><span id="bzFname">Tap to choose a .fmp file</span></label>
+<p id="bzMsg" class="msg"></p></section>
+<section id="bzSetup" class="panel" hidden><h2>2. Zoom options</h2>
+<div class="panel" style="padding:14px;margin:0 0 12px"><h3 style="margin:0 0 10px">Zoom In</h3>
+<label class="f">Value (1 = normal, 0 = strongest zoom in)<input id="bzInValue" type="number" value="0.90" min="0" max="1" step="0.01"></label>
+<label class="f">Duration<input id="bzInDur" type="number" value="0.10" min="0" step="0.05"></label>
+<label class="f">Time Unit<select id="bzInUnit"><option value="seconds">Seconds</option><option value="beats">Beats</option></select></label>
+<label class="f">Easing Type<select id="bzInEase"></select></label></div>
+<div class="panel" style="padding:14px;margin:0"><h3 style="margin:0 0 10px">Zoom Out</h3>
+<label class="f">Value (1 = normal view)<input id="bzOutValue" type="number" value="1" min="0" max="1" step="0.01"></label>
+<label class="f">Duration<input id="bzOutDur" type="number" value="1" min="0" step="0.05"></label>
+<label class="f">Time Unit<select id="bzOutUnit"><option value="seconds">Seconds</option><option value="beats">Beats</option></select></label>
+<label class="f">Easing Type<select id="bzOutEase"></select></label></div>
+<p class="msg">Values are from 0 to 1. A lower value zooms in; 1 is the normal view.</p></section>
+<section id="bzPattern" class="panel" hidden><h2>3. Beat pattern</h2>
+<p class="msg" style="margin:0 0 10px">Choose <strong>4 beats</strong>, <strong>2 beats</strong>, <strong>1 beat</strong>, or <strong>OFF</strong>, then tap the beat where that setting should begin. It stays active until you change another beat.</p>
+<div id="bzBrush" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"></div>
+<div id="bzSong"></div>
+<p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. Tap a square to change the pattern from that beat.</p><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div></section>
+<section id="bzGo" class="panel" hidden><h2>4. Apply and download</h2>
+<button id="bzApply">Add BPM zooms</button><p id="bzResult" class="msg"></p><button id="bzDl" hidden>Download level</button></section></div></main>
 <script>
 const EASE=[["default","Default"],["linear","Linear"],["cubic","Cubic"],["expo","Exponential"],["back","Back"],["elastic","Elastic"],["bounce","Bounce"],["circ","Circ"],["slow","Slow"]];
 const DIR=[[-1,0],[0,1],[0,-1],[1,0]];
@@ -103,9 +140,87 @@ let file,zip,data,events,scene,tl=[];
 const $=id=>document.getElementById(id);
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);k.forEach(c=>e.append(c));return e};
 EASE.forEach(([v,t])=>$("ease").append(el("option",{value:v,textContent:t})));$("ease").value="cubic";
+["bzInEase","bzOutEase"].forEach(id=>{EASE.forEach(([v,t])=>$(id).append(el("option",{value:v,textContent:t})));$(id).value="cubic"});
+const BZCYCLE=["4","2","1","off"];let bzBeats=[],bzOverride={},bzEff=[],bzEnd=0;
+function fmtTime(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+String(s).padStart(2,"0")}
+const BZNAME={off:"OFF","1":"1 beat","2":"2 beats","4":"4 beats"};let bzBrush="4";
+function bzLabel(v){return BZNAME[v]||v}
+function bzRecalc(){let cur="off";bzEff=bzBeats.map((_,i)=>{if(bzOverride[i]!==undefined)cur=bzOverride[i];return cur})}
+function bzBuildBeats(d){const beatDur=60/d.bpm;let end=0;
+ (d.strumLines||[]).forEach(sl=>sl.forEach(lane=>lane.forEach(n=>end=Math.max(end,n.start+(n.duration||0)))));
+ bzEnd=end;const n=Math.max(1,Math.ceil(end/beatDur)+1);
+ bzBeats=Array.from({length:n},(_,i)=>i*beatDur);bzOverride={};bzRecalc();bzRenderBeats()}
+let bzNow=-1,bzAudio=null;
+function bzMark(i,scroll){const track=$("bzTrack");track.querySelector(".beatRow.now")?.classList.remove("now");bzNow=i;
+ const grid=track.children[i],row=grid?.querySelector(".beatRow");if(!row)return;row.classList.add("now");
+ if(scroll){const box=$("bzBeats"),top=grid.offsetTop-box.clientHeight/2+grid.offsetHeight/2;box.scrollTo({top:Math.max(0,top),behavior:"smooth"})}}
+function bzPatternAt(t){let v="off",start=0;for(let i=0;i<bzBeats.length&&bzBeats[i]<=t+1e-6;i++)if(bzOverride[i]!==undefined){v=bzOverride[i];start=i}return{v,start}}
+function bzHookSong(a){bzAudio=a;bzNow=-1;if(!a)return;
+ const tick=()=>{if(a.paused||bzBeats.length<2)return;const bd=bzBeats[1]-bzBeats[0],i=Math.min(bzBeats.length-1,Math.max(0,Math.floor(a.currentTime/bd)));if(i!==bzNow)bzMark(i,false)};
+ a.addEventListener("timeupdate",tick);a.addEventListener("seeked",()=>{if(bzBeats.length>1)bzMark(Math.min(bzBeats.length-1,Math.floor(a.currentTime/(bzBeats[1]-bzBeats[0]))),false);tick()});
+ const loop=()=>{tick();if(!a.paused)requestAnimationFrame(loop)};a.addEventListener("play",loop)}
+function bzRenderBeats(){const box=$("bzTrack");box.innerHTML="";const frag=document.createDocumentFragment();
+ bzBeats.forEach((t,i)=>{const grid=el("div",{className:"beatGridRow"});grid.dataset.i=i;const ruler=el("div",{className:"beatRuler",textContent:fmtTime(t)});const row=el("div",{className:"beatRow"});row.dataset.i=i;
+  row.append(el("span",{className:"beatDia"+(bzEff[i]!=="off"?" on":"")}),el("span",{className:"v",textContent:bzLabel(bzEff[i])}),el("span",{className:"t",textContent:"Beat "+(i+1)}));grid.append(ruler,row);frag.append(grid)});box.append(frag);if(bzNow>=0)bzMark(bzNow,false)}
+(function(){const box=$("bzBrush");[["4","4 beats"],["2","2 beats"],["1","1 beat"],["off","OFF"]].forEach(([v,t])=>{
+ const b=el("button",{textContent:t,className:"back"});b.style.margin="0";b.dataset.v=v;box.append(b)});
+ const sync=()=>[...box.children].forEach(b=>b.style.outline=b.dataset.v===bzBrush?"3px solid #ffd34d":"none");
+ box.onclick=e=>{const b=e.target.closest("button");if(!b)return;bzBrush=b.dataset.v;sync()};sync()})();
+$("bzTrack").onclick=e=>{const grid=e.target.closest(".beatGridRow");if(!grid)return;const i=+grid.dataset.i;
+ bzOverride[i]=bzBrush;bzRecalc();bzRenderBeats()};
 const count=l=>l.reduce((s,x)=>s+x.length,0);
 async function read(f){const z=await JSZip.loadAsync(f),j=async n=>JSON.parse(await z.file(n).async("string"));
  return{z,d:await j("data.json"),e:await j("events.json"),s:z.file("scene.json")?await j("scene.json"):{cameras:[]}}}
+const AUDIO_RE=/\.(ogg|oga|mp3|wav|m4a|flac)$/i,AUDIO_MIME={ogg:"audio/ogg",oga:"audio/ogg",mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",flac:"audio/flac"};
+const songUrls={};
+let songCtx=null;
+function makePlayer(ctx){
+ const p=new EventTarget();let buf=null,src=null,off=0,t0=0,playing=false,raf=0;
+ const now=()=>playing?Math.min(buf.duration,ctx.currentTime-t0):off;
+ const stopSrc=()=>{if(src){src.onended=null;try{src.stop()}catch(e){}src.disconnect();src=null}};
+ const tick=()=>{p.dispatchEvent(new Event("timeupdate"));if(playing){if(now()>=buf.duration)p.pause(true);else raf=requestAnimationFrame(tick)}};
+ Object.defineProperties(p,{paused:{get:()=>!playing},currentTime:{get:now},duration:{get:()=>buf?buf.duration:0}});
+ p.setBuffer=b=>{p.pause();buf=b;off=0;p.dispatchEvent(new Event("loaded"))};
+ p.play=async()=>{if(!buf||playing)return;await ctx.resume();if(off>=buf.duration)off=0;
+  src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);t0=ctx.currentTime-off;src.start(0,off);playing=true;
+  p.dispatchEvent(new Event("play"));cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)};
+ p.pause=(end)=>{if(!buf)return;off=end===true?0:now();playing=false;stopSrc();cancelAnimationFrame(raf);p.dispatchEvent(new Event("pause"));p.dispatchEvent(new Event("timeupdate"))};
+ p.seek=t=>{if(!buf)return;t=Math.max(0,Math.min(buf.duration-.01,t));const was=playing;if(was){playing=false;stopSrc();cancelAnimationFrame(raf)}off=t;
+  p.dispatchEvent(new Event("seeked"));p.dispatchEvent(new Event("timeupdate"));if(was)p.play()};
+ return p}
+async function attachSong(z,msgEl,host){
+ const id="song_"+(host?host.id:msgEl.id);let box=host||document.getElementById(id);
+ if(!box){box=el("div",{id,className:"songBox"});msgEl.after(box)}
+ if(box._player)box._player.pause();
+ box.innerHTML="";
+ const AC=window.AudioContext||window.webkitAudioContext;
+ const note=el("p",{className:"msg"});
+ const nameEl=el("span",{textContent:"Tap to choose a song (.ogg, .mp3, .wav)"});
+ const pick=el("input",{type:"file",accept:".ogg,.oga,.mp3,.wav,.m4a,.flac,audio/*"});
+ const drop=el("label",{className:"drop"},pick,nameEl);
+ if(!AC){box.append(drop,el("p",{className:"msg err",textContent:"This browser has no audio support for this player."}));return null}
+ songCtx=songCtx||new AC();const p=makePlayer(songCtx);box._player=p;
+ const playBtn=el("button",{textContent:"Play",disabled:true});playBtn.style.minWidth="90px";
+ const bar=el("input",{type:"range",min:0,max:1000,value:0,disabled:true});bar.style.cssText="flex:1;min-width:0";
+ const time=el("span",{textContent:"0:00 / 0:00"});time.style.cssText="font-variant-numeric:tabular-nums;color:var(--soft);white-space:nowrap";
+ const row=el("div",{});row.style.cssText="display:flex;align-items:center;gap:10px;margin-top:12px";row.append(playBtn,bar,time);
+ let drag=false;
+ const upd=()=>{const d=p.duration,c=p.currentTime;time.textContent=fmtTime(c)+" / "+fmtTime(d);if(!drag&&d)bar.value=Math.round(c/d*1000)};
+ p.addEventListener("timeupdate",upd);
+ p.addEventListener("play",()=>playBtn.textContent="Pause");p.addEventListener("pause",()=>playBtn.textContent="Play");
+ playBtn.onclick=()=>p.paused?p.play():p.pause();
+ bar.oninput=()=>{drag=true;time.textContent=fmtTime(bar.value/1000*p.duration)+" / "+fmtTime(p.duration)};
+ bar.onchange=()=>{drag=false;p.seek(bar.value/1000*p.duration)};
+ const load=async(arrayBuf,label)=>{note.className="msg";note.textContent="Loading song…";playBtn.disabled=bar.disabled=true;
+  try{const ab=await songCtx.decodeAudioData(arrayBuf);p.setBuffer(ab);nameEl.textContent=label;playBtn.disabled=bar.disabled=false;
+   note.textContent="Loaded, "+fmtTime(ab.duration)+" long. Press Play.";upd()}
+  catch(e){note.className="msg err";note.textContent="Couldn’t read that audio file. Try another .ogg, or an .mp3 or .wav version."}};
+ pick.onchange=async()=>{const f=pick.files[0];if(!f)return;nameEl.textContent=f.name;try{await load(await f.arrayBuffer(),f.name)}catch(e){note.className="msg err";note.textContent="Couldn’t open that file."}};
+ box.append(drop,note,row);
+ const files=z?Object.keys(z.files).filter(n=>!z.files[n].dir&&AUDIO_RE.test(n)):[];
+ files.sort((a,b)=>(/\.ogg$/i.test(b)-/\.ogg$/i.test(a))||a.localeCompare(b));
+ if(files.length){try{await load(await z.file(files[0]).async("arraybuffer"),files[0].split("/").pop()+" (from level; tap to use your own)")}catch(e){}}
+ return p}
 function timeline(e){const P=e.action_packs||[],out=[];
  (e.events||[]).forEach(ev=>(ev.actions||[]).forEach(a=>{let c=null;
   if(a.type==="CameraSet"&&a.props.mode==="focus")c=a.props.target;
@@ -153,18 +268,20 @@ $("apply").onclick=async()=>{const r=$("result");r.className="msg";
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 
 let outBlob,dlApi;
-$("dl").onclick=async()=>{const r=$("result");try{
- const blob=outBlob,name=file.name;
- if(dlApi){try{await dlApi.save({filename:name,data:blob});r.textContent="Saved "+name}
-  catch(e){if(e?.code!=="rejected_extension")throw e;const zn=name+".zip";
-   await dlApi.save({filename:zn,data:blob});r.textContent=`Saved as ${zn}. Remove the .zip at the end so it ends in .fmp before opening it in Funky Maker Mobile.`}return}
- const a=el("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
- catch(e){r.textContent="The download was cancelled or blocked ("+(e?.code||e?.message||"unknown")+"). Try again."}};
+$("dl").onclick=()=>saveOut(outBlob,file.name,$("result"),dlApi);
 $("enterCam").onclick=()=>{$("home").hidden=true;$("toolView").hidden=false;scrollTo(0,0)};
 $("back").onclick=()=>{$("toolView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
 let hpFile,hpOutBlob,hpApi;
+async function deliver(blob,name,r){
+ const file=new File([blob],name,{type:"application/octet-stream"});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});r.textContent="Shared "+name+". Choose Save or Files to keep it.";return}}
+ catch(e){if(e&&e.name==="AbortError"){r.textContent="Cancelled.";return}}
+ try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();r.textContent="Saved "+name;return}}
+ catch(e){if(e&&e.name==="AbortError"){r.textContent="Cancelled.";return}}
+ try{const a=el("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();r.textContent="Download started: "+name+". If nothing happens, your browser blocked it."}
+ catch(e){r.textContent="Download blocked by this browser. Open the page in Chrome and try again."}}
 async function saveOut(blob,name,r,api){try{if(api){try{await api.save({filename:name,data:blob});r.textContent="Saved "+name}catch(e){if(e?.code!=="rejected_extension")throw e;const zn=name+".zip";await api.save({filename:zn,data:blob});r.textContent=`Saved as ${zn}. Remove the .zip at the end so it ends in .fmp before opening it in Funky Maker Mobile.`}return}
- const a=el("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
+ await deliver(blob,name,r)}
  catch(e){r.textContent="The download was cancelled or blocked ("+(e?.code||e?.message||"unknown")+"). Try again."}}
 $("hpFile").onchange=async e=>{hpFile=e.target.files[0];if(!hpFile)return;$("hpFname").textContent=hpFile.name;const m=$("hpMsg");m.className="msg";m.textContent="Reading…";
  try{const{d}=await read(hpFile);m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;
@@ -214,11 +331,62 @@ $("missApply").onclick=async()=>{const r=$("missResult");r.className="msg";
 $("missDl").onclick=()=>saveOut(missBlob,missFile.name,$("missResult"),missApi);
 $("enterMiss").onclick=()=>{$("home").hidden=true;$("missView").hidden=false;scrollTo(0,0)};
 $("missBack").onclick=()=>{$("missView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+let bzFile,bzBlob,bzApi;
+$("bzFile").onchange=async e=>{bzFile=e.target.files[0];if(!bzFile)return;$("bzFname").textContent=bzFile.name;const m=$("bzMsg");m.className="msg";m.textContent="Reading…";
+ try{const{d,z:bz}=await read(bzFile);if(!(Number(d.bpm)>0&&Number.isFinite(Number(d.bpm))))throw new Error("Invalid BPM");m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;bzBuildBeats(d);bzHookSong(await attachSong(bz,m,$("bzSong")));
+  ["bzSetup","bzPattern","bzGo"].forEach(i=>$(i).hidden=false);$("bzDl").hidden=true;$("bzResult").textContent=""}
+ catch(err){["bzSetup","bzPattern","bzGo"].forEach(i=>$(i).hidden=true);m.className="msg err";m.textContent="This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}};
+$("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inValue=+$("bzInValue").value,outValue=+$("bzOutValue").value,inDur=+$("bzInDur").value,outDur=+$("bzOutDur").value;
+ if(!(inValue>=0&&inValue<=1&&outValue>=0&&outValue<=1&&inDur>=0&&outDur>=0)){r.className="msg err";r.textContent="Zoom values must be 0–1 and durations must be 0 or more.";return}
+ const bounds=Object.keys(bzOverride).map(Number).sort((a,b)=>a-b).map(i=>({i,t:bzBeats[i],v:bzOverride[i]}));
+ if(!bounds.some(b=>b.v!=="off")){r.className="msg err";r.textContent="Pick a pattern and tap a beat first.";return}
+ try{const o=await read(bzFile),beatDur=60/o.d.bpm;
+  const packs=o.e.action_packs=o.e.action_packs||[],packIdx=packs.length;
+  packs.push({actions:[
+   {type:"CameraZoom",props:{value:inValue,easingType:$("bzInEase").value,transitionTime:inDur,transitionTimeUnit:$("bzInUnit").value}},
+   {type:"CameraZoom",props:{value:outValue,easingType:$("bzOutEase").value,transitionTime:outDur,transitionTimeUnit:$("bzOutUnit").value}}
+  ]});
+  const events=o.e.events=o.e.events||[];let made=0;
+  bounds.forEach((b,i)=>{if(b.v==="off")return;const stop=i+1<bounds.length?bounds[i+1].t:bzEnd,N=+b.v;
+   for(let k=b.i;k*beatDur<stop-1e-6;k+=N){events.push({time:k*beatDur,actions:[{type:"RunActionPack",props:{actionPack:packIdx}}]});made++}});
+  events.sort((a,b)=>a.time-b.time);
+  o.z.file("events.json",JSON.stringify(o.e));bzBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});bzApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  r.textContent=`Added ${made} beat zooms using one action pack.`;$("bzDl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+$("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
+$("enterBz").onclick=()=>{$("home").hidden=true;$("bzView").hidden=false;scrollTo(0,0)};
+$("bzBack").onclick=()=>{$("bzView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
 const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
 if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
 (function(){
 const S={
 "Suggest an idea":["Sugerir una idea","Sugerir uma ideia"],
+"Zoom options":["Opciones de zoom","Opções de zoom"],
+"Zoom In":["Acercar","Aproximar"],
+"Zoom Out":["Alejar","Afastar"],
+"Value (1 = normal, 0 = strongest zoom in)":["Valor (1 = normal, 0 = zoom máximo)","Valor (1 = normal, 0 = zoom máximo)"],
+"Value (1 = normal view)":["Valor (1 = vista normal)","Valor (1 = visualização normal)"],
+"Values are from 0 to 1. A lower value zooms in; 1 is the normal view.":["Los valores van de 0 a 1. Un valor menor acerca la cámara; 1 es la vista normal.","Os valores vão de 0 a 1. Um valor menor aproxima a câmera; 1 é a visualização normal."],
+"3. Beat pattern":["3. Patrón de beats","3. Padrão de batidas"],
+"Choose 4 beats, 2 beats, 1 beat, or OFF, then tap the beat where that setting should begin. It stays active until you change another beat.":["Elige 4 beats, 2 beats, 1 beat u OFF y toca el beat donde debe comenzar. La opción sigue activa hasta que cambies otro beat.","Escolha 4 batidas, 2 batidas, 1 batida ou OFF e toque na batida onde deve começar. A opção continua ativa até alterar outra batida."],
+"Choose 4 beats, 2 beats, 1 beat, or OFF, then tap the beat where it starts. The setting holds until the next beat you change.":["Elige 4 beats, 2 beats, 1 beat u OFF y toca el beat donde comienza. La opción se mantiene hasta que cambies otro beat.","Escolha 4 batidas, 2 batidas, 1 batida ou OFF e toque na batida onde começa. A opção permanece até alterar outra batida."],
+"Vertical beat grid · scroll up or down. Each square is one beat. Tap a square to change the pattern from that beat.":["Cuadrícula vertical de beats · desplázate hacia arriba o abajo. Cada cuadrado representa un beat. Toca uno para cambiar el patrón desde ese beat.","Grade vertical de batidas · role para cima ou para baixo. Cada quadrado representa uma batida. Toque em um quadrado para mudar o padrão a partir dela."],
+"Each square is one beat. Tap a square to change the pattern from that beat.":["Cada cuadrado representa un beat. Toca uno para cambiar el patrón desde ese beat.","Cada quadrado representa uma batida. Toque em um quadrado para mudar o padrão a partir dela."],
+"1 beat":["1 beat","1 batida"], "2 beats":["2 beats","2 batidas"], "4 beats":["4 beats","4 batidas"], "OFF":["DESACTIVADO","DESLIGADO"],
+"Add BPM zooms":["Añadir zooms por BPM","Adicionar zooms por BPM"],
+"Tap to choose a song (.ogg, .mp3, .wav)":["Toca para elegir una canción (.ogg, .mp3, .wav)","Toque para escolher uma música (.ogg, .mp3, .wav)"],
+"Play":["Reproducir","Reproduzir"], "Pause":["Pausar","Pausar"],
+"Loading song…":["Cargando canción…","Carregando música…"],
+"Couldn’t read that audio file. Try another .ogg, or an .mp3 or .wav version.":["No se pudo leer el audio. Prueba otro archivo .ogg, o una versión .mp3 o .wav.","Não foi possível ler o áudio. Tente outro arquivo .ogg ou uma versão .mp3 ou .wav."],
+"Couldn’t open that file.":["No se pudo abrir ese archivo.","Não foi possível abrir esse arquivo."],
+"Default":["Predeterminado","Padrão"], "Linear":["Lineal","Linear"], "Cubic":["Cúbico","Cúbico"], "Exponential":["Exponencial","Exponencial"], "Back":["Rebote hacia atrás","Back"], "Elastic":["Elástico","Elástico"], "Bounce":["Rebote","Quicar"], "Circ":["Circular","Circular"], "Slow":["Lento","Lento"],
+"1. Open your level":["1. Abre tu nivel","1. Abra sua fase"],
+"2. Zoom options":["2. Opciones de zoom","2. Opções de zoom"],
+"4. Apply and download":["4. Aplicar y descargar","4. Aplicar e baixar"],
+"Add BPM zooms":["Añadir zooms por BPM","Adicionar zooms por BPM"],
+"Zoom values must be 0–1 and durations must be 0 or more.":["Los valores de zoom deben estar entre 0 y 1 y las duraciones deben ser 0 o más.","Os valores de zoom devem estar entre 0 e 1 e as durações devem ser 0 ou mais."],
+"Pick a pattern and tap a beat first.":["Primero elige un patrón y toca un beat.","Primeiro escolha um padrão e toque em uma batida."],
+"Add BPM zooms":["Añadir zooms por BPM","Adicionar zooms por BPM"],
 "Player object":["Objeto del jugador","Objeto do jogador"],
 "Strum line 0 is always the player. Strum lines, objects, animations and packs are counted from 0, just like in the app.":["La strum line 0 siempre es el jugador. Las strum lines, objetos, animaciones y packs se cuentan desde 0, igual que en la app.","A strum line 0 é sempre o jogador. Strum lines, objetos, animações e packs são contados a partir do 0, igual no app."],
 "Miss Animations":["Animaciones de fallo","Animações de erro"],
@@ -254,6 +422,19 @@ const S={
 "Strum line 0 is always the player. Strum lines, cameras and packs are counted from 0, just like in the app.":["La strum line 0 siempre es el jugador. Las strum lines, cámaras y packs se cuentan desde 0, igual que en la app.","A strum line 0 é sempre o jogador. Strum lines, câmeras e packs são contados a partir do 0, igual no app."],
 "1. Open your level":["1. Abre tu nivel","1. Abra sua fase"],
 "Tap to choose a .fmp file":["Toca para elegir un archivo .fmp","Toque para escolher um arquivo .fmp"],
+"Zooms the camera to the beat, and you can change the rhythm partway through the song.":["Hace zoom con la cámara al ritmo del beat, y puedes cambiar el ritmo a mitad de la canción.","Dá zoom na câmera no ritmo da batida, e você pode mudar o ritmo no meio da música."],
+"BPM Zooms":["Zooms por BPM","Zooms por BPM"],
+"Beats are counted from the very start of the song, using the BPM saved in your level. If the zoom feels off the beat, check that the level's BPM matches your song.":["Los beats se cuentan desde el inicio mismo de la canción, usando el BPM guardado en tu nivel. Si el zoom no cae en el beat, comprueba que el BPM del nivel coincide con tu canción.","As batidas são contadas desde o começo da música, usando o BPM salvo na sua fase. Se o zoom não cair na batida, verifique se o BPM da fase combina com a sua música."],
+"2. Punch settings":["2. Ajustes del golpe de zoom","2. Configurações do soco de zoom"],
+"Punch zoom":["Golpe de zoom","Soco de zoom"],
+"Ease back duration":["Duración del regreso","Duração do retorno"],
+"The zoom snaps to this value, then eases back to 1 over the duration above. Below 1 zooms out a little, above 1 zooms in.":["El zoom salta a este valor y luego vuelve suavemente a 1 en la duración de arriba. Menos de 1 aleja un poco la cámara, más de 1 la acerca.","O zoom salta para esse valor e depois volta suavemente para 1 na duração acima. Menos de 1 afasta um pouco a câmera, mais de 1 aproxima."],
+"3. Beat pattern":["3. Patrón de beats","3. Padrão de batidas"],
+"Choose 4 beats, 2 beats, 1 beat, or OFF, then tap the beat where it starts. The setting holds until the next beat you change.":["Elige 4 beats, 2 beats, 1 beat u OFF y toca el beat donde debe comenzar. La opción se mantiene hasta el siguiente beat que cambies.","Escolha 4 batidas, 2 batidas, 1 batida ou OFF e toque na batida em que deve começar. A configuração continua até a próxima batida que você alterar."],
+"Add BPM zooms":["Añadir zooms por BPM","Adicionar zooms por BPM"],
+"Punch zoom must be 0 or more.":["El golpe de zoom debe ser 0 o más.","O soco de zoom deve ser 0 ou mais."],
+"Set at least one beat to 1, 2 or 4 first.":["Pon al menos un beat en 1, 2 o 4 primero.","Defina pelo menos um beat como 1, 2 ou 4 antes."],
+"Off":["Off","Off"],
 "2. Camera settings":["2. Ajustes de cámara","2. Configurações da câmera"],
 "Opponent strum line":["Strum line del oponente","Strum line do oponente"],
 "Nudge distance (pixels)":["Distancia del empujón (píxeles)","Distância do empurrão (pixels)"],
@@ -286,10 +467,14 @@ const R=[
 [/^Made (\d+) direction cameras and (\d+) event packs\. Added (\d+) camera bumps, skipped (\d+) notes while the camera was elsewhere, kept (\d+) notes that already had events\.$/,"Se crearon $1 cámaras de dirección y $2 packs de eventos. Se añadieron $3 empujones de cámara, se omitieron $4 notas mientras la cámara estaba en otro lado y se conservaron $5 notas que ya tenían eventos.","Foram criadas $1 câmeras de direção e $2 packs de eventos. Foram adicionados $3 empurrões de câmera, $4 notas puladas enquanto a câmera estava em outro lugar e $5 notas que já tinham eventos foram mantidas."],
 [/^Saved as (.+)\. Remove the \.zip at the end so it ends in \.fmp before opening it in Funky Maker Mobile\.$/,"Guardado como $1. Quita el .zip del final para que termine en .fmp antes de abrirlo en Funky Maker Mobile.","Salvo como $1. Apague o .zip do final para terminar em .fmp antes de abrir no Funky Maker Mobile."],
 [/^Saved (.+)$/,"Guardado $1","Salvo $1"],
-[/^The download was cancelled or blocked \((.+)\)\. Try again\.$/,"La descarga se canceló o se bloqueó ($1). Inténtalo de nuevo.","O download foi cancelado ou bloqueado ($1). Tente de novo."]];
+[/^The download was cancelled or blocked \((.+)\)\. Try again\.$/,"La descarga se canceló o se bloqueó ($1). Inténtalo de nuevo.","O download foi cancelado ou bloqueado ($1). Tente de novo."],
+[/^Added (\d+) beat zooms using one action pack\.$/,"Se añadieron $1 zooms de beat usando un solo pack de acciones.","Foram adicionados $1 zooms de beat usando um único pack de ações."],
+[/^Beat (\d+)$/,"Beat $1","Batida $1"],[/^(\d+) beat$/,"$1 beat","$1 batida"],[/^(\d+) beats$/,"$1 beats","$1 batidas"]];
 const STEPS={es:`<li><strong>Crea una cámara principal</strong> para el oponente y el jugador, y luego <strong>termina los eventos de cámara principal</strong> en el editor de chart.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Ajusta la cámara:</strong> distancia del empujón, tipo de easing, duración y unidad de tiempo.</li><li><strong>Añade la cámara de flechas.</strong> El sitio crea las cámaras de dirección y los packs de eventos, y añade empujones solo cuando la cámara enfoca a ese personaje.</li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
 pt:`<li><strong>Crie uma câmera principal</strong> para o oponente e o jogador, depois <strong>termine os eventos de câmera principal</strong> no editor de chart.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Ajuste a câmera:</strong> distância do empurrão, tipo de easing, duração e unidade de tempo.</li><li><strong>Adicione a câmera de setas.</strong> O site cria as câmeras de direção e os packs de eventos, e só adiciona empurrões quando a câmera está nesse personagem.</li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
-const steps=$("steps"),stepsEn=steps.innerHTML,hps=$("hpSteps"),hpEn=hps.innerHTML,ms=$("missSteps"),msEn=ms.innerHTML;let lang="en";
+const BZS={es:`<li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Configura Acercar y Alejar:</strong> cada opción tiene su propio valor, duración, unidad de tiempo y tipo de easing.</li><li><strong>Configura el patrón de beats:</strong> desplázate por la cuadrícula vertical y toca un cuadrado para elegir 4 beats, 2 beats, 1 beat u OFF desde ese punto.</li><li><strong>Añade los zooms por BPM</strong> y descarga tu nivel actualizado.</li>`,
+pt:`<li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Configure Aproximar e Afastar:</strong> cada opção tem seu próprio valor, duração, unidade de tempo e tipo de easing.</li><li><strong>Configure o padrão de batidas:</strong> role pela grade vertical e toque em um quadrado para escolher 4 batidas, 2 batidas, 1 batida ou DESLIGADO a partir daquele ponto.</li><li><strong>Adicione os zooms por BPM</strong> e baixe sua fase atualizada.</li>`};
+const steps=$("steps"),stepsEn=steps.innerHTML,hps=$("hpSteps"),hpEn=hps.innerHTML,ms=$("missSteps"),msEn=ms.innerHTML,bzs=$("bzSteps"),bzEn=bzs.innerHTML;let lang="en";
 const MSS={es:`<li><strong>Asegúrate de que el objeto del jugador tenga todas sus animaciones,</strong> incluidas las de fallo para izquierda, abajo, arriba y derecha.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Selecciona el objeto del jugador.</strong> El sitio lista todos los objetos de tu nivel con el nombre de su sprite y cuántas animaciones tiene.</li><li><strong>Elige la animación de fallo</strong> para izquierda, abajo, arriba y derecha.</li><li><strong>Añade las animaciones de fallo.</strong> El sitio crea todo por ti:<ul><li>4 packs que ejecutan Set Animation en tu objeto, uno por flecha</li><li>una copia de cualquier pack de fallo que ya usen las notas del jugador, con la animación añadida (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
 pt:`<li><strong>Verifique se o objeto do jogador tem todas as animações,</strong> incluindo as de erro para esquerda, baixo, cima e direita.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Selecione o objeto do jogador.</strong> O site lista todos os objetos da sua fase com o nome do sprite e quantas animações ele tem.</li><li><strong>Escolha a animação de erro</strong> para esquerda, baixo, cima e direita.</li><li><strong>Adicione as animações de erro.</strong> O site cria tudo para você:<ul><li>4 packs que executam Set Animation no seu objeto, um para cada seta</li><li>uma cópia de qualquer pack de erro que as notas do jogador já usam, com a animação adicionada (os originais ficam intactos)</li></ul></li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
 const HPS={es:`<li><strong>Termina tu chart:</strong> notas del jugador en la strum line 0 y notas del oponente en otra strum line.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Ajusta los valores:</strong> strum line del oponente, daño por golpe y vida mínima (la vida más baja a la que llega el drenaje). Los valores son un porcentaje de la barra de vida, así que 0.50 es medio por ciento.</li><li><strong>Añade el drenaje de vida.</strong> El sitio crea todo por ti:<ul><li>un pack nuevo que solo drena vida, usado por las notas del oponente sin pack</li><li>una copia de cada pack de cámara que ya usan las notas del oponente, con el drenaje añadido (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
@@ -297,8 +482,8 @@ pt:`<li><strong>Termine seu chart:</strong> notas do jogador na strum line 0 e n
 function tr(n){const src=(n.__t!==undefined&&n.nodeValue===n.__t)?n.__o:n.nodeValue;n.__o=src;let out=src;const i=lang==="es"?0:1,s=src.trim();
  if(lang!=="en"&&s){if(S[s])out=src.replace(s,S[s][i]);else for(const r of R)if(r[0].test(s)){out=src.replace(s,s.replace(r[0],r[i+1]));break}}
  n.__t=out;if(n.nodeValue!==out)n.nodeValue=out}
-function walk(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/SCRIPT|STYLE/.test(n.parentNode.nodeName)||n.parentNode.closest("#steps,#hpSteps,#missSteps,#lang")?2:1});let n;while(n=w.nextNode())tr(n)}
-function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.innerHTML=lang==="en"?stepsEn:STEPS[lang];hps.innerHTML=lang==="en"?hpEn:HPS[lang];ms.innerHTML=lang==="en"?msEn:MSS[lang];walk(document.body)}
+function walk(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/SCRIPT|STYLE/.test(n.parentNode.nodeName)||n.parentNode.closest("#steps,#hpSteps,#missSteps,#bzSteps,#lang")?2:1});let n;while(n=w.nextNode())tr(n)}
+function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.innerHTML=lang==="en"?stepsEn:STEPS[lang];hps.innerHTML=lang==="en"?hpEn:HPS[lang];ms.innerHTML=lang==="en"?msEn:MSS[lang];bzs.innerHTML=lang==="en"?bzEn:BZS[lang];walk(document.body)}
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")tr(m.target);else m.addedNodes.forEach(a=>a.nodeType===3?tr(a):a.nodeType===1&&walk(a))}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 try{lang=localStorage.getItem("fnt-lang")||"en"}catch(e){}
 const sel=$("lang");sel.value=lang;sel.onchange=()=>{lang=sel.value;try{localStorage.setItem("fnt-lang",lang)}catch(e){}apply()};apply()})();
