@@ -172,6 +172,9 @@ function bzRenderBeats(){const box=$("bzTrack");box.innerHTML="";const frag=docu
 $("bzTrack").onclick=e=>{const grid=e.target.closest(".beatGridRow");if(!grid)return;const i=+grid.dataset.i;
  bzOverride[i]=bzBrush;bzRecalc();bzRefresh()};
 const nz=(v,d)=>v==null?d:v;
+let homeY=0;
+function openTool(id){homeY=window.pageYOffset||document.documentElement.scrollTop||0;$("home").hidden=true;$(id).hidden=false;scrollTo(0,0)}
+function closeTool(id){$(id).hidden=true;$("home").hidden=false;scrollTo(0,homeY)}
 const count=l=>l.reduce((s,x)=>s+x.length,0);
 function badMsg(e){return e&&e.message==="jszip"?"Couldn’t load the zip tool. Check your internet connection and reload the page.":"This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}
 async function read(f){if(!window.JSZip)throw new Error("jszip");const z=await JSZip.loadAsync(f),j=async n=>JSON.parse(await z.file(n).async("string"));
@@ -274,8 +277,8 @@ $("apply").onclick=async()=>{const r=$("result");r.className="msg";
 
 let outBlob,dlApi;
 $("dl").onclick=()=>saveOut(outBlob,file.name,$("result"),dlApi);
-$("enterCam").onclick=()=>{$("home").hidden=true;$("toolView").hidden=false;scrollTo(0,0)};
-$("back").onclick=()=>{$("toolView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+$("enterCam").onclick=()=>openTool("toolView");
+$("back").onclick=()=>closeTool("toolView");
 let hpFile,hpOutBlob,hpApi;
 async function deliver(blob,name,r){
  const file=new File([blob],name,{type:"application/octet-stream"});
@@ -307,8 +310,8 @@ $("hpApply").onclick=async()=>{const r=$("hpResult");r.className="msg";const dmg
   r.textContent=`Created ${nd} drain-only pack(s) and ${nc} combined packs. Drain added to ${notes} opponent notes.`;$("hpDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("hpDl").onclick=()=>saveOut(hpOutBlob,hpFile.name,$("hpResult"),hpApi);
-$("enterHp").onclick=()=>{$("home").hidden=true;$("hpView").hidden=false;scrollTo(0,0)};
-$("hpBack").onclick=()=>{$("hpView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+$("enterHp").onclick=()=>openTool("hpView");
+$("hpBack").onclick=()=>closeTool("hpView");
 let missFile,missBlob,missApi;
 function fillAnims(){const n=+(($("missObj").selectedOptions[0]||{dataset:{}}).dataset.n||0);for(let k=0;k<4;k++){const s=$("missA"+k);s.innerHTML="";for(let i=0;i<n;i++)s.append(el("option",{value:i,textContent:`Animation ${i}`}));s.value=Math.min(5+k,n-1)}}
 $("missFile").onchange=async e=>{missFile=e.target.files[0];if(!missFile)return;$("missFname").textContent=missFile.name;const m=$("missMsg");m.className="msg";m.textContent="Reading…";
@@ -334,8 +337,8 @@ $("missApply").onclick=async()=>{const r=$("missResult");r.className="msg";
   r.textContent=`Created 4 miss packs and ${nc} combined packs. Miss animation added to ${notes} player notes.`;$("missDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("missDl").onclick=()=>saveOut(missBlob,missFile.name,$("missResult"),missApi);
-$("enterMiss").onclick=()=>{$("home").hidden=true;$("missView").hidden=false;scrollTo(0,0)};
-$("missBack").onclick=()=>{$("missView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+$("enterMiss").onclick=()=>openTool("missView");
+$("missBack").onclick=()=>closeTool("missView");
 let bzFile,bzBlob,bzApi;
 $("bzFile").onchange=async e=>{bzFile=e.target.files[0];if(!bzFile)return;$("bzFname").textContent=bzFile.name;const m=$("bzMsg");m.className="msg";m.textContent="Reading…";
  try{const{d,z:bz}=await read(bzFile);if(!(Number(d.bpm)>0&&Number.isFinite(Number(d.bpm))))throw new Error("Invalid BPM");m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;bzBuildBeats(d);bzHookSong(await attachSong(bz,m,$("bzSong")));
@@ -359,8 +362,8 @@ $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inV
   r.textContent=`Added ${made} beat zooms using one action pack.`;$("bzDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
-$("enterBz").onclick=()=>{$("home").hidden=true;$("bzView").hidden=false;scrollTo(0,0)};
-$("bzBack").onclick=()=>{$("bzView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+$("enterBz").onclick=()=>openTool("bzView");
+$("bzBack").onclick=()=>closeTool("bzView");
 const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
 if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
 (function(){
