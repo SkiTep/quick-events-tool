@@ -129,10 +129,10 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <label class="f">Easing Type<select id="bzOutEase"></select></label></div>
 <p class="msg">Values are from 0 to 1. A lower value zooms in; 1 is the normal view. Zoom Out starts exactly 0.075 seconds after Zoom In (fixed).</p></section>
 <section id="bzPattern" class="panel" hidden><h2>3. Beat pattern</h2>
-<p class="msg" style="margin:0 0 10px">Choose <strong>4 beats</strong>, <strong>2 beats</strong>, <strong>1 beat</strong>, or <strong>OFF</strong>, then tap the beat where that setting should begin. It stays active until you change another beat.</p>
+<p class="msg" style="margin:0 0 10px">Choose <strong>4 beats</strong>, <strong>2 beats</strong>, <strong>1 beat</strong>, or <strong>OFF</strong>, then tap the beat where that interval begins. OFF suppresses that interval; the next explicitly set 1, 2 or 4 beat pattern still starts normally.</p>
 <div id="bzBrush" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"></div>
 <div id="bzSong"></div>
-<p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. Tap a square to change the pattern from that beat.</p><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div></section>
+<p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. OFF removes zooms from that beat through the interval until your next explicit 1, 2 or 4 setting. Later settings stay in place.</p><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div></section>
 <section id="bzGo" class="panel" hidden><h2>4. Apply and download</h2>
 <button id="bzApply">Add BPM zooms</button><p id="bzResult" class="msg"></p><button id="bzDl" hidden>Download level</button></section></div></main>
 <script>
@@ -142,22 +142,46 @@ let file,zip,data,events,scene,tl=[];
 const $=id=>document.getElementById(id);
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);k.forEach(c=>e.append(c));return e};
 EASE.forEach(([v,t])=>$("ease").append(el("option",{value:v,textContent:t})));$("ease").value="cubic";
-["bzInEase","bzOutEase"].forEach(id=>{EASE.forEach(([v,t])=>$(id).append(el("option",{value:v,textContent:t})));$(id).value="cubic"});
+["bzInEase","bzOutEase"].forEach(id=>{EASE.forEach(([v,t])=>$(id).append(el("option",{value:v,textContent:t})));$(id).value="default"});
 const BZCYCLE=["4","2","1","off"];let bzBeats=[],bzOverride={},bzEff=[],bzEnd=0;
 function fmtTime(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+String(s).padStart(2,"0")}
 const BZNAME={off:"OFF","1":"1 beat","2":"2 beats","4":"4 beats"};let bzBrush="4";
 function bzLabel(v){return BZNAME[v]||v}
 function bzRecalc(){let cur="off";bzEff=bzBeats.map((_,i)=>{if(bzOverride[i]!==undefined)cur=bzOverride[i];return cur})}
-function bzBuildBeats(d){const beatDur=60/d.bpm;let end=0;
+// Each explicit beat setting owns the interval up to the next explicit setting.
+// OFF suppresses every zoom in that interval; it never erases the next setting.
+function bzBuildSchedule(overrides,beatTimes,beatDur,timelineEnd){
+ const bounds=Object.keys(overrides).map(Number).sort((a,b)=>a-b).map(i=>({i,t:beatTimes[i],v:overrides[i]}));
+ const scheduled=[];
+ bounds.forEach((b,i)=>{
+  if(b.v==="off")return;
+  const stop=i+1<bounds.length?bounds[i+1].t:timelineEnd;
+  const interval=Number(b.v);
+  if(!Number.isFinite(interval)||interval<=0)return;
+  for(let k=b.i;k*beatDur<stop-1e-6;k+=interval)scheduled.push(k*beatDur);
+ });
+ return scheduled;
+}
+function bzBuildBeats(d,songDuration=0){const beatDur=60/d.bpm;let end=Math.max(0,+songDuration||0);
  (d.strumLines||[]).forEach(sl=>sl.forEach(lane=>lane.forEach(n=>end=Math.max(end,(+n.start||0)+(+n.duration||0)))));
  bzEnd=end;const n=Math.min(20000,Math.max(1,Math.ceil(end/beatDur)+1));
  bzBeats=Array.from({length:n},(_,i)=>i*beatDur);bzOverride={};bzRecalc();bzRenderBeats()}
+function bzEnsureDuration(duration){if(!Number.isFinite(+duration)||+duration<=0||bzBeats.length<1)return;
+ const beatDur=bzBeats.length>1?bzBeats[1]-bzBeats[0]:0;if(!(beatDur>0))return;
+ // Always retain the full audio duration, even when the chart already has
+ // enough beat rows. OFF changes the zoom pattern only; it never ends the grid.
+ bzEnd=Math.max(bzEnd,+duration);
+ const n=Math.min(20000,Math.max(bzBeats.length,Math.ceil(bzEnd/beatDur)+1));
+ if(n<=bzBeats.length)return;
+ for(let i=bzBeats.length;i<n;i++)bzBeats.push(i*beatDur);
+ bzRecalc();bzRenderBeats()}
 let bzNow=-1,bzAudio=null;
 function bzMark(i,scroll){const track=$("bzTrack");const oldNow=track.querySelector(".beatRow.now");if(oldNow)oldNow.classList.remove("now");bzNow=i;
  const grid=track.children[i],row=grid?grid.querySelector(".beatRow"):null;if(!row)return;row.classList.add("now");
  if(scroll){const box=$("bzBeats"),top=grid.offsetTop-box.clientHeight/2+grid.offsetHeight/2;try{box.scrollTo({top:Math.max(0,top),behavior:"smooth"})}catch(err){box.scrollTop=Math.max(0,top)}}}
 function bzPatternAt(t){let v="off",start=0;for(let i=0;i<bzBeats.length&&bzBeats[i]<=t+1e-6;i++)if(bzOverride[i]!==undefined){v=bzOverride[i];start=i}return{v,start}}
 function bzHookSong(a){bzAudio=a;bzNow=-1;if(!a)return;
+ a.addEventListener("loaded",()=>bzEnsureDuration(a.duration));
  const tick=()=>{if(a.paused||bzBeats.length<2)return;const bd=bzBeats[1]-bzBeats[0],i=Math.min(bzBeats.length-1,Math.max(0,Math.floor(a.currentTime/bd)));if(i!==bzNow)bzMark(i,false)};
  a.addEventListener("timeupdate",tick);a.addEventListener("seeked",()=>{if(bzBeats.length>1)bzMark(Math.min(bzBeats.length-1,Math.floor(a.currentTime/(bzBeats[1]-bzBeats[0]))),false);tick()});
  const loop=()=>{tick();if(!a.paused)requestAnimationFrame(loop)};a.addEventListener("play",loop)}
@@ -170,6 +194,8 @@ function bzRenderBeats(){const box=$("bzTrack");box.innerHTML="";const frag=docu
  const sync=()=>[...box.children].forEach(b=>b.style.outline=b.dataset.v===bzBrush?"3px solid #ffd34d":"none");
  box.onclick=e=>{const b=e.target.closest("button");if(!b)return;bzBrush=b.dataset.v;sync()};sync()})();
 $("bzTrack").onclick=e=>{const grid=e.target.closest(".beatGridRow");if(!grid)return;const i=+grid.dataset.i;
+ // Change only the explicitly selected beat. Preserve every other explicit
+ // setting as a boundary (including OFF), both earlier and later in the song.
  bzOverride[i]=bzBrush;bzRecalc();bzRefresh()};
 const nz=(v,d)=>v==null?d:v;
 let homeY=0;
@@ -341,23 +367,35 @@ $("enterMiss").onclick=()=>openTool("missView");
 $("missBack").onclick=()=>closeTool("missView");
 let bzFile,bzBlob,bzApi;
 $("bzFile").onchange=async e=>{bzFile=e.target.files[0];if(!bzFile)return;$("bzFname").textContent=bzFile.name;const m=$("bzMsg");m.className="msg";m.textContent="Reading…";
- try{const{d,z:bz}=await read(bzFile);if(!(Number(d.bpm)>0&&Number.isFinite(Number(d.bpm))))throw new Error("Invalid BPM");m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;bzBuildBeats(d);bzHookSong(await attachSong(bz,m,$("bzSong")));
+ try{const{d,z:bz}=await read(bzFile);if(!(Number(d.bpm)>0&&Number.isFinite(Number(d.bpm))))throw new Error("Invalid BPM");m.textContent=`BPM ${d.bpm}, ${d.strumLines.length} strum lines.`;bzBuildBeats(d);const player=await attachSong(bz,m,$("bzSong"));bzHookSong(player);if(player&&player.duration)bzEnsureDuration(player.duration);
   ["bzSetup","bzPattern","bzGo"].forEach(i=>$(i).hidden=false);$("bzDl").hidden=true;$("bzResult").textContent=""}
  catch(err){["bzSetup","bzPattern","bzGo"].forEach(i=>$(i).hidden=true);m.className="msg err";m.textContent=badMsg(err)}};
 $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inValue=+$("bzInValue").value,outValue=+$("bzOutValue").value,inDur=+$("bzInDur").value,outDur=+$("bzOutDur").value;
  if(!(inValue>=0&&inValue<=1&&outValue>=0&&outValue<=1&&inDur>=0&&outDur>=0)){r.className="msg err";r.textContent="Zoom values must be 0–1 and durations must be 0 or more.";return}
- const bounds=Object.keys(bzOverride).map(Number).sort((a,b)=>a-b).map(i=>({i,t:bzBeats[i],v:bzOverride[i]}));
- if(!bounds.some(b=>b.v!=="off")){r.className="msg err";r.textContent="Pick a pattern and tap a beat first.";return}
+ const hasActivePattern=Object.values(bzOverride).some(v=>v!=="off");
+ if(!hasActivePattern){r.className="msg err";r.textContent="Pick a pattern and tap a beat first.";return}
  try{const o=await read(bzFile),beatDur=60/o.d.bpm;
-  const packs=o.e.action_packs=o.e.action_packs||[];
   const ZOOM_GAP_SEC=0.075; // Fixed 75 ms between Zoom In and Zoom Out event starts.
-  packs.push({actions:[{type:"CameraZoom",props:{value:inValue,easingType:$("bzInEase").value,transitionTime:inDur,transitionTimeUnit:$("bzInUnit").value}}]});
-  const inPack=packs.length-1;
-  packs.push({actions:[{type:"CameraZoom",props:{value:outValue,easingType:$("bzOutEase").value,transitionTime:outDur,transitionTimeUnit:$("bzOutUnit").value}}]});
-  const outIdx=packs.length-1;
-  const events=o.e.events=o.e.events||[];let made=0;
-  bounds.forEach((b,i)=>{if(b.v==="off")return;const stop=i+1<bounds.length?bounds[i+1].t:bzEnd,N=+b.v;
-   for(let k=b.i;k*beatDur<stop-1e-6;k+=N){const t=k*beatDur;events.push({time:t,actions:[{type:"RunActionPack",props:{actionPack:inPack}}]});events.push({time:t+ZOOM_GAP_SEC,actions:[{type:"RunActionPack",props:{actionPack:outIdx}}]});made++}});
+  // OFF suppresses this interval only. The next explicit 1/2/4 setting starts
+  // its own interval and is preserved, even when it occurs later in the song.
+  const timelineEnd=Math.max(bzEnd,bzBeats.length*beatDur);
+  const scheduled=bzBuildSchedule(bzOverride,bzBeats,beatDur,timelineEnd);
+  const events=o.e.events=o.e.events||[];
+  let made=0;
+  // Each scheduled zoom occurrence owns a unique Zoom In / Zoom Out pack pair.
+  // OFF occurrences are absent from `scheduled`, so they create neither packs nor events.
+  if(scheduled.length){
+   const packs=o.e.action_packs=o.e.action_packs||[];
+   scheduled.forEach(t=>{
+    packs.push({actions:[{type:"CameraZoom",props:{value:inValue,easingType:$("bzInEase").value,transitionTime:inDur,transitionTimeUnit:$("bzInUnit").value}}]});
+    const inPack=packs.length-1;
+    packs.push({actions:[{type:"CameraZoom",props:{value:outValue,easingType:$("bzOutEase").value,transitionTime:outDur,transitionTimeUnit:$("bzOutUnit").value}}]});
+    const outIdx=packs.length-1;
+    events.push({time:t,actions:[{type:"RunActionPack",props:{actionPack:inPack}}]});
+    events.push({time:t+ZOOM_GAP_SEC,actions:[{type:"RunActionPack",props:{actionPack:outIdx}}]});
+    made++;
+   });
+  }
   events.sort((a,b)=>a.time-b.time);
   o.z.file("events.json",JSON.stringify(o.e));bzBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});bzApi=(window.claude&&window.claude.use)?await claude.use("downloads").catch(()=>null):null;
   r.textContent=`Added ${made} beat zooms: one zoom in pack and one zoom out pack.`;$("bzDl").hidden=false}
