@@ -53,6 +53,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <div class="card"><p>Every opponent hit slowly drains the player's HP.</p><div class="cardRow"><h2>HP Drain</h2><button id="enterHp">Enter</button></div></div>
 <div class="card"><p>Plays a miss animation when the player misses a note.</p><div class="cardRow"><h2>Miss Animations</h2><button id="enterMiss">Enter</button></div></div>
 <div class="card"><p>Zooms the camera to the beat, and you can change the rhythm partway through the song.</p><div class="cardRow"><h2>BPM Zooms</h2><button id="enterBz">Enter</button></div></div>
+<div class="card"><p>Gives the chart's special note kinds (bullet, mine...) their own style and actions.</p><div class="cardRow"><h2>Special Notes</h2><button id="enterSn">Enter</button></div></div>
 <div class="card soon"><p>A new tool will go here.</p><div class="cardRow"><h2>Coming soon</h2></div></div>
 <a id="suggest" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Suggest an idea</a>
 <label class="f" id="langRow" style="margin-top:10px"><span>Language</span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="pt">Português (Brasil)</option></select></label>
@@ -134,7 +135,24 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <div id="bzSong"></div>
 <p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. OFF removes zooms from that beat through the interval until your next explicit 1, 2 or 4 setting. Later settings stay in place.</p><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div></section>
 <section id="bzGo" class="panel" hidden><h2>4. Apply and download</h2>
-<button id="bzApply">Add BPM zooms</button><p id="bzResult" class="msg"></p><button id="bzDl" hidden>Download level</button></section></div></main>
+<button id="bzApply">Add BPM zooms</button><p id="bzResult" class="msg"></p><button id="bzDl" hidden>Download level</button></section></div><div id="snView" hidden><button class="back" id="snBack">Back to tools</button>
+<details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
+<ol id="snSteps"><li><strong>Import your song's chart in the app first,</strong> so your level's notes line up with the original chart.</li><li><strong>Open your .fmp file</strong> below.</li><li><strong>Add the FNF chart .json</strong> (V-Slice, Psych or Codename) and choose the difficulty.</li><li><strong>Pick what each note kind does:</strong> who it affects, its style (normal, black or circle), and what happens when it is pressed or missed.</li><li><strong>Apply.</strong> The site matches the chart's notes to your level by time and arrow, then sets the styles and actions. Existing packs are kept.</li><li><strong>Download</strong> your updated level and test it in Funky Maker Mobile.</li></ol>
+<p class="msg">Strum line 0 is always the player. Strum lines, objects, animations and packs are counted from 0, just like in the app.</p></details>
+<section class="panel"><h2>1. Open your level</h2>
+<label class="drop"><input id="snFile" type="file" accept=".fmp,.fnmm,.zip"><span id="snFname">Tap to choose a .fmp file</span></label>
+<p id="snMsg" class="msg"></p></section>
+<section id="snChartSec" class="panel" hidden><h2>2. Add the FNF chart</h2>
+<label class="f">Chart file (.json)<input id="snChart" type="file" accept=".json,application/json"></label>
+<label class="f">Difficulty<select id="snDiff"></select></label>
+<label class="f">Opponent strum line<select id="snOpp"></select></label>
+<label class="f">Time offset (ms)<input id="snOff" type="number" value="0" step="1"></label>
+<label class="f">Swap player and opponent sides<input id="snSwap" type="checkbox"></label>
+<p id="snChartMsg" class="msg"></p></section>
+<section id="snKindsSec" class="panel" hidden><h2>3. Note kinds</h2><p class="msg" style="margin:0 0 6px">Choose what each kind of note does.</p>
+<label class="f">Minimum health (%)<input id="snMin" type="number" value="1" min="0" step="any"></label><div id="snKinds"></div></section>
+<section id="snGo" class="panel" hidden><h2>4. Apply and download</h2>
+<button id="snApply">Apply special notes</button><p id="snResult" class="msg"></p><p id="snWarn" class="msg err" hidden>Few chart notes matched. Check that your level was imported from this chart, or change the time offset.</p><button id="snDl" hidden>Download level</button></section></div></main>
 <script>
 const EASE=[["default","Default"],["linear","Linear"],["cubic","Cubic"],["expo","Exponential"],["back","Back"],["elastic","Elastic"],["bounce","Bounce"],["circ","Circ"],["slow","Slow"]];
 const DIR=[[-1,0],[0,1],[0,-1],[1,0]];
@@ -405,6 +423,68 @@ $("enterBz").onclick=()=>openTool("bzView");
 $("bzBack").onclick=()=>closeTool("bzView");
 const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
 if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
+let snFile,snObjs=[],snChart=null,snBlob,snApi;
+const SN_ACTS=[["none","Nothing"],["damage","Damage"],["kill","Instant kill"],["anim","Play animation"]];
+function snBuild(){const box=$("snKinds");box.innerHTML="";if(!snChart)return;const arr=snChart.diffs[$("snDiff").value]||[],cnt={};
+ arr.forEach(n=>{const k=n.k||"normal";cnt[k]=(cnt[k]||0)+1});
+ Object.keys(cnt).forEach((k,i)=>{const sel=(id,opts,v)=>{const s=el("select",{id});opts.forEach(([a,b])=>s.append(el("option",{value:a,textContent:b})));s.value=v;return s};
+  const row=(t,c)=>el("label",{className:"f"},t,c),kc=el("div",{className:"kc"},el("strong",{textContent:`${k} (${cnt[k]})`}));
+  const upd=()=>{ao.hidden=!($("snP"+i).value==="anim"||$("snM"+i).value==="anim");dm.hidden=!($("snP"+i).value==="damage"||$("snM"+i).value==="damage")};
+  const ao=el("div",{hidden:true}),dm=el("div",{hidden:true});
+  kc.append(row("Who",sel("snW"+i,[["both","Both"],["player","Player"],["opp","Opponent"]],"both")),
+   row("Style",sel("snS"+i,[["keep","Keep as is"],["0","Normal"],["1","Black"],["2","Circle"]],k==="normal"?"keep":"1")));
+  const P=sel("snP"+i,SN_ACTS,"none"),M=sel("snM"+i,SN_ACTS,"none");P.onchange=M.onchange=upd;
+  kc.append(row("On press",P),row("On miss",M));
+  dm.append(row("Damage (% of HP)",el("input",{id:"snD"+i,type:"number",value:10,min:0,step:"any"})));
+  const os=el("select",{id:"snO"+i});snObjs.forEach(o=>{const op=el("option",{value:o.i,textContent:`Object ${o.i}: ${o.spr} (${o.n} animations)`});op.dataset.n=o.n;os.append(op)});
+  const fill=()=>{const n=+(os.selectedOptions[0]?.dataset.n||0);for(let a=0;a<4;a++){const s=$("snA"+i+a);s.innerHTML="";for(let j=0;j<n;j++)s.append(el("option",{value:j,textContent:`Animation ${j}`}));s.value=Math.min(a+1,n-1)}};
+  ao.append(row("Object",os));["Left","Down","Up","Right"].forEach((t,a)=>ao.append(row(t,el("select",{id:"snA"+i+a}))));
+  kc.append(dm,ao);box.append(kc);os.onchange=fill;fill();upd()});
+ $("snKindsSec").hidden=false;$("snGo").hidden=false;$("snDl").hidden=true;$("snResult").textContent="";$("snWarn").hidden=true}
+$("snFile").onchange=async e=>{snFile=e.target.files[0];if(!snFile)return;$("snFname").textContent=snFile.name;const m=$("snMsg");m.className="msg";m.textContent="Reading…";
+ try{const o=await read(snFile),opp=$("snOpp");opp.innerHTML="";
+  o.d.strumLines.forEach((l,i)=>{if(i&&count(l))opp.append(el("option",{value:i,textContent:`Strum line ${i}`}))});
+  snObjs=[];const ob=o.s.objects||[];for(let i=0;i<ob.length;i++){const f=o.z.file(`sprites/${ob[i].spr}/sprite.json`);if(!f)continue;let n=0;try{n=JSON.parse(await f.async("string")).data.length}catch(_){}if(n>0)snObjs.push({i,spr:ob[i].spr,n})}
+  m.textContent=`BPM ${o.d.bpm}, ${o.d.strumLines.length} strum lines.`;$("snChartSec").hidden=false;snBuild()}
+ catch(err){$("snChartSec").hidden=true;$("snKindsSec").hidden=true;$("snGo").hidden=true;m.className="msg err";m.textContent="This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}};
+function snParse(c){const out={};
+ if(c.notes&&!Array.isArray(c.notes)){for(const k in c.notes)out[k]=c.notes[k].map(n=>({t:n.t,side:n.d%8<4?"player":"opp",l:n.d%4,k:n.k||"normal"}));return out}
+ if(Array.isArray(c.strumLines)){const ty=c.noteTypes||[],a=[];c.strumLines.forEach(s=>{if(s.type===2)return;const side=s.type===1?"player":"opp";(s.notes||[]).forEach(n=>a.push({t:n.time,side,l:n.id%4,k:n.type?(ty[n.type-1]||"type "+n.type):"normal"}))});out.default=a;return out}
+ const s=c.song&&Array.isArray(c.song.notes)?c.song:Array.isArray(c.notes)?c:null;
+ if(s){const a=[];s.notes.forEach(sec=>(sec.sectionNotes||[]).forEach(n=>{const d=Math.floor(n[1]);if(!(d>=0))return;const must=!!sec.mustHitSection,side=(d<4)===must?"player":"opp";let t=n[3];t=(t===undefined||t===null||t===0||t===""||t===false)?(sec.altAnim?"alt anim":"normal"):String(t);a.push({t:n[0],side,l:d%4,k:t})}));out.default=a;return out}
+ throw 0}
+$("snChart").onchange=async e=>{const f=e.target.files[0],m=$("snChartMsg");m.className="msg";if(!f)return;
+ try{const c=JSON.parse(await f.text());snChart={diffs:snParse(c)};const df=$("snDiff");df.innerHTML="";
+  Object.keys(snChart.diffs).filter(k=>snChart.diffs[k].length).forEach(k=>df.append(el("option",{value:k,textContent:k})));if(!df.options.length)throw 0;df.onchange=snBuild;snBuild()}
+ catch(err){snChart=null;$("snKindsSec").hidden=true;$("snGo").hidden=true;m.className="msg err";m.textContent="Could not read this chart. Supported: V-Slice, Psych (legacy FNF) and Codename charts."}};
+$("snApply").onclick=async()=>{const r=$("snResult");r.className="msg";
+ if(!snFile){r.className="msg err";r.textContent="Open your .fmp level first.";return}
+ if(!snChart){r.className="msg err";r.textContent="Add the chart file first.";return}
+ try{const o=await read(snFile),packs=o.e.action_packs=o.e.action_packs||[],opp=+$("snOpp").value,off=+$("snOff").value||0,swap=$("snSwap").checked,mn=+$("snMin").value||0;
+  const kinds=[...new Set((snChart.diffs[$("snDiff").value]||[]).map(n=>n.k||"normal"))],cfg={};
+  kinds.forEach((k,i)=>{cfg[k]={who:$("snW"+i).value,style:$("snS"+i).value,press:$("snP"+i).value,miss:$("snM"+i).value,dmg:+$("snD"+i).value||0,obj:+$("snO"+i)?.value,anims:[0,1,2,3].map(a=>+$("snA"+i+a)?.value)}});
+  const idx={};[0,opp].forEach(s=>{idx[s]=[0,1,2,3].map(l=>(o.d.strumLines[s]?.[l]||[]).map(n=>({n,ms:n.start*1000,used:false})).sort((a,b)=>a.ms-b.ms))});
+  const find=(s,l,t)=>{const a=idx[s][l];let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m].ms<t)lo=m+1;else hi=m}
+   let best=null;for(const j of [lo-1,lo,lo+1]){const c=a[j];if(c&&!c.used&&Math.abs(c.ms-t)<=40&&(!best||Math.abs(c.ms-t)<Math.abs(best.ms-t)))best=c}return best};
+  const mk=(c,type,l)=>type==="damage"?{type:"PlayerHealth",props:{minHealth:mn,operation:"remove",value:c.dmg}}:type==="kill"?{type:"PlayerHealth",props:{minHealth:0,operation:"set",value:0}}:type==="anim"?{type:"ObjectAnimationSet",props:{object:c.obj,anim:c.anims[l]}}:null;
+  const cache={},add=(n,slot,act)=>{const cur=n.props[slot]??-1,key=JSON.stringify(act);
+   if(cur>=0&&packs[cur]&&packs[cur].actions.some(a=>JSON.stringify(a)===key))return false;
+   const ck=cur+"|"+key;if(cache[ck]==null){const base=cur>=0&&packs[cur]?JSON.parse(JSON.stringify(packs[cur])):{actions:[]};base.actions.push(act);packs.push(base);cache[ck]=packs.length-1}
+   n.props[slot]=cache[ck];return true};
+  let total=0,matched=0,styled=0,pn=0,mnn=0;
+  (snChart.diffs[$("snDiff").value]||[]).forEach(cn=>{let side=cn.side;if(swap)side=side==="player"?"opp":"player";
+   const c=cfg[cn.k||"normal"];if(c.who!=="both"&&c.who!==side)return;total++;const l=cn.l,m=find(side==="player"?0:opp,l,cn.t+off);if(!m)return;
+   m.used=true;matched++;const n=m.n;n.props=n.props||{};
+   if(c.style!=="keep"){n.props.skin=+c.style;styled++}
+   const pa=mk(c,c.press,l),ma=mk(c,c.miss,l);if(pa&&add(n,"onPressEvent",pa))pn++;if(ma&&add(n,"onMissEvent",ma))mnn++});
+  o.z.file("data.json",JSON.stringify(o.d));o.z.file("events.json",JSON.stringify(o.e));
+  snBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});snApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  $("snWarn").hidden=!(total>0&&matched/total<0.5);
+  r.textContent=`Matched ${matched} of ${total} chart notes. Styled ${styled} notes. Added ${pn} press actions and ${mnn} miss actions.`;$("snDl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+$("snDl").onclick=()=>saveOut(snBlob,snFile.name,$("snResult"),snApi);
+$("enterSn").onclick=()=>{$("home").hidden=true;$("snView").hidden=false;scrollTo(0,0)};
+$("snBack").onclick=()=>{$("snView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
 (function(){
 const S={
 "Suggest an idea":["Sugerir una idea","Sugerir uma ideia"],
@@ -503,8 +583,39 @@ const S={
 "Couldn’t load the zip tool. Check your internet connection and reload the page.":["No se pudo cargar la herramienta zip. Revisa tu conexión a internet y recarga la página.","Não foi possível carregar a ferramenta zip. Verifique sua conexão com a internet e recarregue a página."],
 "This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app.":["Esto no parece un nivel de Funky Maker. Elige un archivo .fmp guardado desde la app.","Isso não parece uma fase do Funky Maker. Escolha um arquivo .fmp salvo pelo app."],
 "No main camera events found. Finish your main camera events in the chart editor first.":["No se encontraron eventos de cámara principal. Termina primero tus eventos de cámara en el editor de chart.","Nenhum evento de câmera principal encontrado. Termine primeiro seus eventos de câmera no editor de chart."],
-"Something went wrong while editing the level. Try opening the file again.":["Algo salió mal al editar el nivel. Intenta abrir el archivo de nuevo.","Algo deu errado ao editar a fase. Tente abrir o arquivo de novo."]};
+"Something went wrong while editing the level. Try opening the file again.":["Algo salió mal al editar el nivel. Intenta abrir el archivo de nuevo.","Algo deu errado ao editar a fase. Tente abrir o arquivo de novo."],
+"Special Notes":["Notas especiales","Notas especiais"],
+"Gives the chart's special note kinds (bullet, mine...) their own style and actions.":["Da a los tipos de nota especiales del chart (bullet, mine...) su propio estilo y acciones.","Dá aos tipos de nota especiais do chart (bullet, mine...) seu próprio estilo e ações."],
+"2. Add the FNF chart":["2. Añade el chart de FNF","2. Adicione o chart do FNF"],
+"Chart file (.json)":["Archivo de chart (.json)","Arquivo de chart (.json)"],
+"Difficulty":["Dificultad","Dificuldade"],
+"Time offset (ms)":["Desfase de tiempo (ms)","Deslocamento de tempo (ms)"],
+"Swap player and opponent sides":["Intercambiar lados de jugador y oponente","Trocar lados de jogador e oponente"],
+"3. Note kinds":["3. Tipos de nota","3. Tipos de nota"],
+"Choose what each kind of note does.":["Elige qué hace cada tipo de nota.","Escolha o que cada tipo de nota faz."],
+"Apply special notes":["Aplicar notas especiales","Aplicar notas especiais"],
+"Who":["A quién","Quem"],
+"Style":["Estilo","Estilo"],
+"On press":["Al pulsar","Ao acertar"],
+"On miss":["Al fallar","Ao errar"],
+"Damage (% of HP)":["Daño (% de vida)","Dano (% de vida)"],
+"Object":["Objeto","Objeto"],
+"Both":["Ambos","Ambos"],
+"Keep as is":["Dejar como está","Manter como está"],
+"Normal":["Normal","Normal"],
+"Black":["Negra","Preta"],
+"Circle":["Círculo","Círculo"],
+"Nothing":["Nada","Nada"],
+"Damage":["Daño","Dano"],
+"Instant kill":["Muerte instantánea","Morte instantânea"],
+"Play animation":["Reproducir animación","Tocar animação"],
+"Open your .fmp level first.":["Abre primero tu nivel .fmp.","Abra primeiro sua fase .fmp."],
+"Add the chart file first.":["Añade primero el archivo de chart.","Adicione primeiro o arquivo de chart."],
+"Could not read this chart. Supported: V-Slice, Psych (legacy FNF) and Codename charts.":["No se pudo leer este chart. Compatibles: V-Slice, Psych (FNF clásico) y Codename.","Não foi possível ler este chart. Compatíveis: V-Slice, Psych (FNF clássico) e Codename."],
+"Few chart notes matched. Check that your level was imported from this chart, or change the time offset.":["Pocas notas del chart coincidieron. Comprueba que tu nivel se importó de este chart, o cambia el desfase de tiempo.","Poucas notas do chart combinaram. Verifique se sua fase foi importada deste chart ou mude o deslocamento de tempo."]
+};
 const R=[
+[/^Matched (\d+) of (\d+) chart notes\. Styled (\d+) notes\. Added (\d+) press actions and (\d+) miss actions\.$/,"Coinciden $1 de $2 notas del chart. $3 notas con nuevo estilo. Se añadieron $4 acciones al pulsar y $5 al fallar.","Combinaram $1 de $2 notas do chart. $3 notas com novo estilo. Foram adicionadas $4 ações ao acertar e $5 ao errar."],
 [/^Animation (\d+)$/,"Animación $1","Animação $1"],[/^Object (\d+): (.+) \((\d+) animations\)$/,"Objeto $1: $2 ($3 animaciones)","Objeto $1: $2 ($3 animações)"],
 [/^Created 4 miss packs and (\d+) combined packs\. Miss animation added to (\d+) player notes\.$/,"Se crearon 4 packs de fallo y $1 packs combinados. Animación de fallo añadida a $2 notas del jugador.","Foram criados 4 packs de erro e $1 packs combinados. Animação de erro adicionada a $2 notas do jogador."],
 [/^BPM (.+), (\d+) strum lines\.$/,"BPM $1, $2 strum lines.","BPM $1, $2 strum lines."],
@@ -523,6 +634,11 @@ pt:`<li><strong>Crie uma câmera principal</strong> para o oponente e o jogador,
 const BZS={es:`<li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Configura Acercar y Alejar:</strong> cada opción tiene su propio valor, duración, unidad de tiempo y tipo de easing.</li><li><strong>Configura el patrón de beats:</strong> desplázate por la cuadrícula vertical y toca un cuadrado para elegir 4 beats, 2 beats, 1 beat u OFF desde ese punto.</li><li><strong>Añade los zooms por BPM</strong> y descarga tu nivel actualizado.</li>`,
 pt:`<li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Configure Aproximar e Afastar:</strong> cada opção tem seu próprio valor, duração, unidade de tempo e tipo de easing.</li><li><strong>Configure o padrão de batidas:</strong> role pela grade vertical e toque em um quadrado para escolher 4 batidas, 2 batidas, 1 batida ou DESLIGADO a partir daquele ponto.</li><li><strong>Adicione os zooms por BPM</strong> e baixe sua fase atualizada.</li>`};
 const steps=$("steps"),stepsEn=steps.innerHTML,hps=$("hpSteps"),hpEn=hps.innerHTML,ms=$("missSteps"),msEn=ms.innerHTML,bzs=$("bzSteps"),bzEn=bzs.innerHTML;let lang="en";
+
+ const sns=$("snSteps"),snEn=sns.innerHTML;
+ const SNS={es:`<li><strong>Importa primero el chart de tu canción en la app,</strong> para que las notas de tu nivel coincidan con el chart original.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Añade el .json del chart de FNF</strong> (V-Slice, Psych o Codename) y elige la dificultad.</li><li><strong>Elige qué hace cada tipo de nota:</strong> a quién afecta, su estilo (normal, negra o círculo) y qué pasa al pulsarla o fallarla.</li><li><strong>Aplica.</strong> El sitio empareja las notas del chart con tu nivel por tiempo y flecha, y pone los estilos y acciones. Los packs existentes se conservan.</li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
+ pt:`<li><strong>Importe primeiro o chart da sua música no app,</strong> para que as notas da sua fase combinem com o chart original.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Adicione o .json do chart do FNF</strong> (V-Slice, Psych ou Codename) e escolha a dificuldade.</li><li><strong>Escolha o que cada tipo de nota faz:</strong> quem ela afeta, o estilo (normal, preta ou círculo) e o que acontece ao acertar ou errar.</li><li><strong>Aplique.</strong> O site combina as notas do chart com sua fase por tempo e seta, e define os estilos e ações. Os packs existentes são mantidos.</li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
+
 const MSS={es:`<li><strong>Asegúrate de que el objeto del jugador tenga todas sus animaciones,</strong> incluidas las de fallo para izquierda, abajo, arriba y derecha.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Selecciona el objeto del jugador.</strong> El sitio lista todos los objetos de tu nivel con el nombre de su sprite y cuántas animaciones tiene.</li><li><strong>Elige la animación de fallo</strong> para izquierda, abajo, arriba y derecha.</li><li><strong>Añade las animaciones de fallo.</strong> El sitio crea todo por ti:<ul><li>4 packs que ejecutan Set Animation en tu objeto, uno por flecha</li><li>una copia de cualquier pack de fallo que ya usen las notas del jugador, con la animación añadida (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
 pt:`<li><strong>Verifique se o objeto do jogador tem todas as animações,</strong> incluindo as de erro para esquerda, baixo, cima e direita.</li><li><strong>Abra seu arquivo .fmp</strong> abaixo.</li><li><strong>Selecione o objeto do jogador.</strong> O site lista todos os objetos da sua fase com o nome do sprite e quantas animações ele tem.</li><li><strong>Escolha a animação de erro</strong> para esquerda, baixo, cima e direita.</li><li><strong>Adicione as animações de erro.</strong> O site cria tudo para você:<ul><li>4 packs que executam Set Animation no seu objeto, um para cada seta</li><li>uma cópia de qualquer pack de erro que as notas do jogador já usam, com a animação adicionada (os originais ficam intactos)</li></ul></li><li><strong>Baixe</strong> sua fase e teste no Funky Maker Mobile.</li>`};
 const HPS={es:`<li><strong>Termina tu chart:</strong> notas del jugador en la strum line 0 y notas del oponente en otra strum line.</li><li><strong>Abre tu archivo .fmp</strong> abajo.</li><li><strong>Ajusta los valores:</strong> strum line del oponente, daño por golpe y vida mínima (la vida más baja a la que llega el drenaje). Los valores son un porcentaje de la barra de vida, así que 0.50 es medio por ciento.</li><li><strong>Añade el drenaje de vida.</strong> El sitio crea todo por ti:<ul><li>un pack nuevo que solo drena vida, usado por las notas del oponente sin pack</li><li>una copia de cada pack de cámara que ya usan las notas del oponente, con el drenaje añadido (los originales no se tocan)</li></ul></li><li><strong>Descarga</strong> tu nivel y pruébalo en Funky Maker Mobile.</li>`,
@@ -530,8 +646,8 @@ pt:`<li><strong>Termine seu chart:</strong> notas do jogador na strum line 0 e n
 function tr(n){const src=(n.__t!==undefined&&n.nodeValue===n.__t)?n.__o:n.nodeValue;n.__o=src;let out=src;const i=lang==="es"?0:1,s=src.trim();
  if(lang!=="en"&&s){if(S[s])out=src.replace(s,S[s][i]);else for(const r of R)if(r[0].test(s)){out=src.replace(s,s.replace(r[0],r[i+1]));break}}
  n.__t=out;if(n.nodeValue!==out)n.nodeValue=out}
-function walk(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/SCRIPT|STYLE/.test(n.parentNode.nodeName)||n.parentNode.closest("#steps,#hpSteps,#missSteps,#bzSteps,#lang")?2:1});let n;while(n=w.nextNode())tr(n)}
-function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.innerHTML=lang==="en"?stepsEn:STEPS[lang];hps.innerHTML=lang==="en"?hpEn:HPS[lang];ms.innerHTML=lang==="en"?msEn:MSS[lang];bzs.innerHTML=lang==="en"?bzEn:BZS[lang];walk(document.body)}
+function walk(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/SCRIPT|STYLE/.test(n.parentNode.nodeName)||n.parentNode.closest("#steps,#hpSteps,#missSteps,#bzSteps,#snSteps,#lang")?2:1});let n;while(n=w.nextNode())tr(n)}
+function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.innerHTML=lang==="en"?stepsEn:STEPS[lang];hps.innerHTML=lang==="en"?hpEn:HPS[lang];ms.innerHTML=lang==="en"?msEn:MSS[lang];bzs.innerHTML=lang==="en"?bzEn:BZS[lang];sns.innerHTML=lang==="en"?snEn:SNS[lang];walk(document.body)}
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")tr(m.target);else m.addedNodes.forEach(a=>a.nodeType===3?tr(a):a.nodeType===1&&walk(a))}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 try{lang=localStorage.getItem("fnt-lang")||"en"}catch(e){}
 const sel=$("lang");sel.value=lang;sel.onchange=()=>{lang=sel.value;try{localStorage.setItem("fnt-lang",lang)}catch(e){}apply()};apply()})();
