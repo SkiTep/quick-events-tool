@@ -420,6 +420,8 @@ $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inV
 $("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
 $("enterBz").onclick=()=>openTool("bzView");
 $("bzBack").onclick=()=>closeTool("bzView");
+const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
+if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
 let snFile,snObjs=[],snChart=null,snBlob,snApi;
 const SN_ACTS=[["none","Nothing"],["damage","Damage"],["kill","Instant kill"],["anim","Play animation"]];
 function snBuild(){const box=$("snKinds");box.innerHTML="";if(!snChart)return;const arr=snChart.diffs[$("snDiff").value]||[],cnt={};
