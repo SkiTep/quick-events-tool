@@ -42,7 +42,6 @@ button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid
 #home{padding-bottom:140px}
 #langRow{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92%,520px);margin:0;padding:6px 16px;border-radius:16px;background:rgba(0,20,80,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px var(--edge),0 6px 20px rgba(0,0,0,.5);z-index:5;transition:opacity .3s}
 #langRow.hide{opacity:0;pointer-events:none}
-#suggest{position:fixed;right:calc((100% - min(92%,520px))/2);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:5;min-height:36px;padding:6px 14px;font-size:13px;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 14px rgba(0,0,0,.45)}
 a.btn{font:inherit;font-weight:600;border-radius:12px;padding:12px 22px;min-height:44px;display:inline-flex;align-items:center;color:#fff;text-decoration:none;background:linear-gradient(160deg,#9fd0ff,#2f7dff 55%,#0033cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(47,125,255,.5)}
 a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 </style></head><body><main>
@@ -420,8 +419,6 @@ $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inV
 $("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
 $("enterBz").onclick=()=>openTool("bzView");
 $("bzBack").onclick=()=>closeTool("bzView");
-const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
-if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
 let snFile,snObjs=[],snChart=null,snBlob,snApi;
 const SN_ACTS=[["none","Nothing"],["damage","Damage"],["kill","Instant kill"],["anim","Play animation"]];
 function snBuild(){const box=$("snKinds");box.innerHTML="";if(!snChart)return;const arr=snChart.diffs[$("snDiff").value]||[],cnt={};
@@ -482,11 +479,10 @@ $("snApply").onclick=async()=>{const r=$("snResult");r.className="msg";
   r.textContent=`Matched ${matched} of ${total} chart notes. Styled ${styled} notes. Added ${pn} press actions and ${mnn} miss actions.`;$("snDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("snDl").onclick=()=>saveOut(snBlob,snFile.name,$("snResult"),snApi);
-$("enterSn").onclick=()=>{$("home").hidden=true;$("snView").hidden=false;scrollTo(0,0)};
-$("snBack").onclick=()=>{$("snView").hidden=true;$("home").hidden=false;scrollTo(0,0)};
+$("enterSn").onclick=()=>openTool("snView");
+$("snBack").onclick=()=>closeTool("snView");
 (function(){
 const S={
-"Suggest an idea":["Sugerir una idea","Sugerir uma ideia"],
 "Zoom options":["Opciones de zoom","Opções de zoom"],
 "Zoom In":["Acercar","Aproximar"],
 "Zoom Out":["Alejar","Afastar"],
