@@ -55,7 +55,6 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <div class="card"><p>Zooms the camera to the beat, and you can change the rhythm partway through the song.</p><div class="cardRow"><h2>BPM Zooms</h2><button id="enterBz">Enter</button></div></div>
 <div class="card"><p>Gives the chart's special note kinds (bullet, mine...) their own style and actions.</p><div class="cardRow"><h2>Special Notes</h2><button id="enterSn">Enter</button></div></div>
 <div class="card soon"><p>A new tool will go here.</p><div class="cardRow"><h2>Coming soon</h2></div></div>
-<a id="suggest" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Suggest an idea</a>
 <label class="f" id="langRow" style="margin-top:10px"><span>Language</span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="pt">Português (Brasil)</option></select></label>
 </div>
 <div id="toolView" hidden><button class="back" id="back">Back to tools</button>
@@ -421,8 +420,6 @@ $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inV
 $("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
 $("enterBz").onclick=()=>openTool("bzView");
 $("bzBack").onclick=()=>closeTool("bzView");
-const SUGGEST_URL="https://docs.google.com/forms/d/e/1FAIpQLSfNaLqUyNu9JkYbtA4kqsRJkQv7f-fZGSeuBQ5cGEr2Jabc5A/viewform";
-if(SUGGEST_URL){$("suggest").href=SUGGEST_URL;$("suggest").hidden=false}
 let snFile,snObjs=[],snChart=null,snBlob,snApi;
 const SN_ACTS=[["none","Nothing"],["damage","Damage"],["kill","Instant kill"],["anim","Play animation"]];
 function snBuild(){const box=$("snKinds");box.innerHTML="";if(!snChart)return;const arr=snChart.diffs[$("snDiff").value]||[],cnt={};
