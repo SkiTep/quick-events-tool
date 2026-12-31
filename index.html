@@ -126,7 +126,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <label class="f">Duration<input id="bzOutDur" type="number" value="1" min="0" step="0.05"></label>
 <label class="f">Time Unit<select id="bzOutUnit"><option value="seconds">Seconds</option><option value="beats">Beats</option></select></label>
 <label class="f">Easing Type<select id="bzOutEase"></select></label></div>
-<p class="msg">Values are from 0 to 1. A lower value zooms in; 1 is the normal view. Zoom Out starts exactly 0.075 seconds after Zoom In (fixed).</p></section>
+<p class="msg">Values are from 0 to 1. A lower value zooms in; 1 is the normal view. Zoom In and Zoom Out are triggered at the same time.</p></section>
 <section id="bzPattern" class="panel" hidden><h2>3. Beat pattern</h2>
 <p class="msg" style="margin:0 0 10px">Choose <strong>4 beats</strong>, <strong>2 beats</strong>, <strong>1 beat</strong>, or <strong>OFF</strong>, then tap the beat where that interval begins. OFF suppresses that interval; the next explicitly set 1, 2 or 4 beat pattern still starts normally.</p>
 <div id="bzBrush" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"></div>
@@ -391,30 +391,29 @@ $("bzApply").onclick=async()=>{const r=$("bzResult");r.className="msg";const inV
  const hasActivePattern=Object.values(bzOverride).some(v=>v!=="off");
  if(!hasActivePattern){r.className="msg err";r.textContent="Pick a pattern and tap a beat first.";return}
  try{const o=await read(bzFile),beatDur=60/o.d.bpm;
-  const ZOOM_GAP_SEC=0.075; // Fixed 75 ms between Zoom In and Zoom Out event starts.
   // OFF suppresses this interval only. The next explicit 1/2/4 setting starts
   // its own interval and is preserved, even when it occurs later in the song.
   const timelineEnd=Math.max(bzEnd,bzBeats.length*beatDur);
   const scheduled=bzBuildSchedule(bzOverride,bzBeats,beatDur,timelineEnd);
   const events=o.e.events=o.e.events||[];
   let made=0;
-  // Each scheduled zoom occurrence owns a unique Zoom In / Zoom Out pack pair.
-  // OFF occurrences are absent from `scheduled`, so they create neither packs nor events.
+  // Create exactly two reusable action packs: one Zoom In set and one Zoom Out set.
+  // Every scheduled beat references these same two packs; OFF intervals add no events.
   if(scheduled.length){
    const packs=o.e.action_packs=o.e.action_packs||[];
+   packs.push({actions:[{type:"CameraZoom",props:{value:inValue,easingType:$("bzInEase").value,transitionTime:inDur,transitionTimeUnit:$("bzInUnit").value}}]});
+   const inPack=packs.length-1;
+   packs.push({actions:[{type:"CameraZoom",props:{value:outValue,easingType:$("bzOutEase").value,transitionTime:outDur,transitionTimeUnit:$("bzOutUnit").value}}]});
+   const outPack=packs.length-1;
    scheduled.forEach(t=>{
-    packs.push({actions:[{type:"CameraZoom",props:{value:inValue,easingType:$("bzInEase").value,transitionTime:inDur,transitionTimeUnit:$("bzInUnit").value}}]});
-    const inPack=packs.length-1;
-    packs.push({actions:[{type:"CameraZoom",props:{value:outValue,easingType:$("bzOutEase").value,transitionTime:outDur,transitionTimeUnit:$("bzOutUnit").value}}]});
-    const outIdx=packs.length-1;
     events.push({time:t,actions:[{type:"RunActionPack",props:{actionPack:inPack}}]});
-    events.push({time:t+ZOOM_GAP_SEC,actions:[{type:"RunActionPack",props:{actionPack:outIdx}}]});
+    events.push({time:t,actions:[{type:"RunActionPack",props:{actionPack:outPack}}]});
     made++;
    });
   }
   events.sort((a,b)=>a.time-b.time);
   o.z.file("events.json",JSON.stringify(o.e));bzBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});bzApi=(window.claude&&window.claude.use)?await claude.use("downloads").catch(()=>null):null;
-  r.textContent=`Added ${made} beat zooms: one zoom in pack and one zoom out pack.`;$("bzDl").hidden=false}
+  r.textContent=`Added ${made} beat zooms using 2 reusable sets: Set 1 Zoom In, Set 2 Zoom Out.`;$("bzDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("bzDl").onclick=()=>saveOut(bzBlob,bzFile.name,$("bzResult"),bzApi);
 $("enterBz").onclick=()=>openTool("bzView");
