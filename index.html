@@ -28,6 +28,8 @@ label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;m
 .beatGridRow{height:82px;min-height:82px;display:grid;grid-template-columns:42px 82px;border-bottom:1px solid rgba(120,180,255,.30)}
 .beatRuler{display:flex;align-items:center;justify-content:center;background:rgba(0,5,25,.72);border-right:2px solid rgba(120,180,255,.38);color:var(--soft);font-size:10px;font-variant-numeric:tabular-nums}
 .beatRow{width:82px;height:82px;min-width:82px;max-width:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px;border:0;border-right:1px solid rgba(120,180,255,.24);border-radius:0;cursor:pointer;background:rgba(0,20,70,.28);position:relative}
+.beatWrap{position:relative;width:80%}#bzTrack{padding:0 0 max(260px,min(62vh,560px))}.playHead{position:absolute;top:1px;left:0;width:124px;height:2px;margin-top:-1px;background:#fff;pointer-events:none;z-index:2}.playHead::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-right-color:#fff;border-left:0}
+.transport{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-top:10px}.transport button{margin:0;min-height:52px;font-size:22px;justify-content:center}
 .beatRow.now{background:rgba(255,211,77,.20);outline:2px solid #ffd34d;outline-offset:-2px}
 .beatDia{width:14px;height:14px;flex:0 0 auto;transform:rotate(45deg);border-radius:2px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px var(--edge)}
 .beatDia.on{background:#ffd34d;box-shadow:inset 0 0 0 1px #fff}
@@ -131,7 +133,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <p class="msg" style="margin:0 0 10px">Choose <strong>4 beats</strong>, <strong>2 beats</strong>, <strong>1 beat</strong>, or <strong>OFF</strong>, then tap the beat where that interval begins. OFF suppresses that interval; the next explicitly set 1, 2 or 4 beat pattern still starts normally.</p>
 <div id="bzBrush" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"></div>
 <div id="bzSong"></div>
-<p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. OFF removes zooms from that beat through the interval until your next explicit 1, 2 or 4 setting. Later settings stay in place.</p><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div></section>
+<p class="msg">Vertical beat grid · scroll up or down. Each square is one beat. OFF removes zooms from that beat through the interval until your next explicit 1, 2 or 4 setting. Later settings stay in place.</p><div class="beatWrap"><div id="bzBeats" class="beatList"><div class="beatTrack" id="bzTrack"></div></div><div class="playHead" id="bzHead"></div></div><div class="transport"><button id="bzRestart" aria-label="Restart">⏮︎</button><button id="bzPlay" aria-label="Play">▶︎</button></div><p class="msg" id="bzClock" style="text-align:center;margin-top:6px">0:00</p><div id="bzBar"></div></section>
 <section id="bzGo" class="panel" hidden><h2>4. Apply and download</h2>
 <button id="bzApply">Add BPM zooms</button><p id="bzResult" class="msg"></p><button id="bzDl" hidden>Download level</button></section></div><div id="snView" hidden><button class="back" id="snBack">Back to tools</button>
 <details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
@@ -187,20 +189,37 @@ function bzEnsureDuration(duration){if(!Number.isFinite(+duration)||+duration<=0
  // Always retain the full audio duration, even when the chart already has
  // enough beat rows. OFF changes the zoom pattern only; it never ends the grid.
  bzEnd=Math.max(bzEnd,+duration);
- const n=Math.min(20000,Math.max(bzBeats.length,Math.ceil(bzEnd/beatDur)+1));
- if(n<=bzBeats.length)return;
- for(let i=bzBeats.length;i<n;i++)bzBeats.push(i*beatDur);
+ // end with the song (or the last note); ignore a sliver of a beat
+ const n=Math.min(20000,Math.max(1,Math.ceil(bzEnd/beatDur-.1)));
+ if(n===bzBeats.length)return;
+ if(n<bzBeats.length)bzBeats.length=n;else for(let i=bzBeats.length;i<n;i++)bzBeats.push(i*beatDur);
  bzRecalc();bzRenderBeats()}
 let bzNow=-1,bzAudio=null;
 function bzMark(i,scroll){const track=$("bzTrack");const oldNow=track.querySelector(".beatRow.now");if(oldNow)oldNow.classList.remove("now");bzNow=i;
  const grid=track.children[i],row=grid?grid.querySelector(".beatRow"):null;if(!row)return;row.classList.add("now");
  if(scroll){const box=$("bzBeats"),top=grid.offsetTop-box.clientHeight/2+grid.offsetHeight/2;try{box.scrollTo({top:Math.max(0,top),behavior:"smooth"})}catch(err){box.scrollTop=Math.max(0,top)}}}
 function bzPatternAt(t){let v="off",start=0;for(let i=0;i<bzBeats.length&&bzBeats[i]<=t+1e-6;i++)if(bzOverride[i]!==undefined){v=bzOverride[i];start=i}return{v,start}}
-function bzHookSong(a){bzAudio=a;bzNow=-1;if(!a)return;
- a.addEventListener("loaded",()=>bzEnsureDuration(a.duration));
- const tick=()=>{if(a.paused||bzBeats.length<2)return;const bd=bzBeats[1]-bzBeats[0],i=Math.min(bzBeats.length-1,Math.max(0,Math.floor(a.currentTime/bd)));if(i!==bzNow)bzMark(i,false)};
- a.addEventListener("timeupdate",tick);a.addEventListener("seeked",()=>{if(bzBeats.length>1)bzMark(Math.min(bzBeats.length-1,Math.floor(a.currentTime/(bzBeats[1]-bzBeats[0]))),false);tick()});
- const loop=()=>{tick();if(!a.paused)requestAnimationFrame(loop)};a.addEventListener("play",loop)}
+const bzRowH=()=>{const r=$("bzTrack").firstElementChild;return r?r.offsetHeight:0};
+// the grid never scrolls by itself: only the line moves
+function bzDraw(){const a=bzAudio,h=bzRowH();if(!a||!h||bzBeats.length<2)return;
+ const t=a.currentTime,pos=t/(bzBeats[1]-bzBeats[0]),i=Math.min(bzBeats.length-1,Math.floor(pos)),box=$("bzBeats");
+ $("bzClock").textContent=fmtTime(t);if(i!==bzNow)bzMark(i,false);
+ const y=pos*h-box.scrollTop;$("bzHead").style.top=Math.max(1,y)+"px";$("bzHead").hidden=y<-2||y>box.clientHeight}
+$("bzBeats").addEventListener("scroll",bzDraw);
+function bzHookSong(a){bzAudio=a;bzNow=-1;$("bzBeats").scrollTop=0;$("bzHead").style.top="1px";$("bzHead").hidden=false;$("bzClock").textContent="0:00";$("bzPlay").textContent="▶︎";if(!a)return;
+ // move the song slider under the time and drop the top Play row
+ const bar=$("bzSong").querySelector('input[type="range"]');
+ if(bar){bar.parentNode.hidden=true;bar.style.width="100%";$("bzBar").replaceChildren(bar);
+  // only the slider may scroll the grid: it jumps there while you drag
+  const jump=()=>{const h=bzRowH();if(!h||bzBeats.length<2)return;const t=bar.value/1000*bzAudio.duration;
+   $("bzBeats").scrollTop=t/(bzBeats[1]-bzBeats[0])*h;if(bzAudio.paused){bzAudio.seek(t);bzDraw()}};
+  bar.addEventListener("input",jump);bar.addEventListener("change",()=>{jump();bzDraw()})}
+ const icon=()=>{if(a===bzAudio){$("bzPlay").textContent=a.paused?"▶︎":"❚❚";$("bzPlay").setAttribute("aria-label",a.paused?"Play":"Pause")}};
+ a.addEventListener("loaded",()=>{bzEnsureDuration(a.duration);bzDraw()});
+ a.addEventListener("timeupdate",bzDraw);a.addEventListener("play",icon);a.addEventListener("pause",icon)}
+$("bzPlay").onclick=()=>{if(bzAudio)bzAudio.paused?bzAudio.play():bzAudio.pause()};
+// back button: put the line at the top of what is on screen
+$("bzRestart").onclick=()=>{const h=bzRowH();if(bzAudio&&h&&bzBeats.length>1){bzAudio.seek($("bzBeats").scrollTop/h*(bzBeats[1]-bzBeats[0]));bzDraw()}};
 function bzRefresh(){const kids=$("bzTrack").children;for(let i=0;i<kids.length;i++){const row=kids[i].lastChild,eff=bzEff[i];if(!row||row.dataset.e===eff)continue;row.dataset.e=eff;row.children[0].className="beatDia"+(eff!=="off"?" on":"");row.children[1].textContent=bzLabel(eff)}}
 function bzRenderBeats(){const box=$("bzTrack");box.innerHTML="";const frag=document.createDocumentFragment();
  bzBeats.forEach((t,i)=>{const grid=el("div",{className:"beatGridRow"});grid.dataset.i=i;const ruler=el("div",{className:"beatRuler",textContent:fmtTime(t)});const row=el("div",{className:"beatRow"});row.dataset.i=i;row.dataset.e=bzEff[i];
@@ -234,7 +253,7 @@ function makePlayer(ctx){
  p.play=async()=>{if(!buf||playing)return;await ctx.resume();if(off>=buf.duration)off=0;
   src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);t0=ctx.currentTime-off;src.start(0,off);playing=true;
   p.dispatchEvent(new Event("play"));cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)};
- p.pause=(end)=>{if(!buf)return;off=end===true?0:now();playing=false;stopSrc();cancelAnimationFrame(raf);p.dispatchEvent(new Event("pause"));p.dispatchEvent(new Event("timeupdate"))};
+ p.pause=(end)=>{if(!buf)return;off=end===true?buf.duration:now();playing=false;stopSrc();cancelAnimationFrame(raf);p.dispatchEvent(new Event("pause"));p.dispatchEvent(new Event("timeupdate"))};
  p.seek=t=>{if(!buf)return;t=Math.max(0,Math.min(buf.duration-.01,t));const was=playing;if(was){playing=false;stopSrc();cancelAnimationFrame(raf)}off=t;
   p.dispatchEvent(new Event("seeked"));p.dispatchEvent(new Event("timeupdate"));if(was)p.play()};
  return p}
