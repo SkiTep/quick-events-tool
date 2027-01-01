@@ -296,7 +296,7 @@ function timeline(e){const P=e.action_packs||[],out=[];
   if(a.type==="RunActionPack"){const pk=P[a.props.actionPack],b=pk&&pk.actions&&pk.actions[0];if(b&&b.type==="CameraSet"&&b.props.mode==="focus")c=b.props.target}
   if(c!=null)out.push([ev.time,c])}));return out.sort((a,b)=>a[0]-b[0])}
 const startCam=()=>scene&&scene.cameras&&scene.cameras.length>1?1:0;
-function camAt(t){let c=startCam();for(const[tm,x]of tl){if(tm<=t+1e-6)c=x;else break}return c}
+function camAt(t){let c=startCam();for(const[tm,x]of tl){if(tm<=t+.002)c=x;else break}return c}
 function camIds(){const s=new Set(tl.map(x=>x[1]));s.add(0);s.add(startCam());return[...s].sort((a,b)=>a-b)}
 
 $("file").onchange=async e=>{file=e.target.files[0];if(!file)return;$("fname").textContent=file.name;const m=$("loadMsg");m.className="msg";m.textContent="Reading…";
