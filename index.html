@@ -304,12 +304,37 @@ function timeline(e){const P=e.action_packs||[],out=[];
   if(a.type==="CameraSet"&&a.props.mode==="focus")c=a.props.target;
   if(a.type==="RunActionPack"){const pk=P[a.props.actionPack],b=pk&&pk.actions&&pk.actions[0];if(b&&b.type==="CameraSet"&&b.props.mode==="focus")c=b.props.target}
   if(c!=null)out.push([ev.time,c])}));return out.sort((a,b)=>a[0]-b[0])}
+// Takes out an arrow camera added earlier, so a new one replaces it.
+function removeArrows(d,e,s){
+ const cams=s.cameras||[],packs=e.action_packs||[],roots=[d,e,s];
+ const walk=(o,f)=>{if(o&&typeof o==="object"){f(o);Object.values(o).forEach(v=>walk(v,f))}};
+ const isSet=a=>a&&a.type==="CameraSet"&&a.props&&typeof a.props.target==="number";
+ // cameras your own events point at are never removed
+ const used=new Set(),inPack=new Set();
+ (e.events||[]).forEach(ev=>(ev.actions||[]).forEach(a=>{const list=a.type==="RunActionPack"?((packs[a.props.actionPack]||{}).actions||[]):[a];list.forEach(x=>{if(isSet(x))used.add(x.props.target)})}));
+ packs.forEach(p=>p.actions.forEach(a=>{if(isSet(a))inPack.add(a.props.target)}));
+ // an arrow camera set is 4 cameras in a row: left, down, up, right around one point
+ const near=(a,b)=>Math.abs(a-b)<.01,rest=c=>JSON.stringify({...c,position:0}),old=new Set();
+ for(let i=0;i+3<cams.length;i++){const q=cams.slice(i,i+4);if(q.some((c,k)=>!c.position||used.has(i+k)||!inPack.has(i+k)||rest(c)!==rest(q[0])))continue;
+  const[l,dn,up,rt]=q.map(c=>c.position),x=dn.x,y=l.y,n=x-l.x;
+  if(n>0&&near(up.x,x)&&near(rt.y,y)&&near(rt.x-x,n)&&near(dn.y-y,n)&&near(y-up.y,n)){for(let k=0;k<4;k++)old.add(i+k);i+=3}}
+ if(!old.size)return 0;
+ const stripped=new Set();
+ packs.forEach((p,i)=>{const keep=p.actions.filter(a=>!(isSet(a)&&old.has(a.props.target)));if(keep.length!==p.actions.length){p.actions=keep;stripped.add(i)}});
+ // drop packs that are now empty, and reuse one copy of packs that are now the same
+ const map=[],out=[],seen={};
+ packs.forEach((p,i)=>{if(stripped.has(i)&&!p.actions.length){map[i]=-1;return}const key=JSON.stringify(p);
+  if(stripped.has(i)&&seen[key]!=null){map[i]=seen[key];return}map[i]=out.length;if(seen[key]==null)seen[key]=out.length;out.push(p)});
+ const camMap=[],left=[];cams.forEach((c,i)=>{if(!old.has(i)){camMap[i]=left.length;left.push(c)}});
+ const fix=o=>{["actionPack","onPressEvent","onMissEvent"].forEach(k=>{if(typeof o[k]==="number"&&o[k]>=0&&map[o[k]]!=null)o[k]=map[o[k]]});if(isSet(o)&&camMap[o.props.target]!=null)o.props.target=camMap[o.props.target]};
+ roots.forEach(x=>walk(x,fix));
+ e.action_packs=out;s.cameras=left;return old.size}
 const startCam=()=>scene&&scene.cameras&&scene.cameras.length>1?1:0;
 function camAt(t){let c=startCam();for(const[tm,x]of tl){if(tm<=t+.002)c=x;else break}return c}
 function camIds(){const s=new Set(tl.map(x=>x[1]));s.add(0);s.add(startCam());return[...s].sort((a,b)=>a-b)}
 
 $("file").onchange=async e=>{file=e.target.files[0];if(!file)return;$("fname").textContent=file.name;const m=$("loadMsg");m.className="msg";m.textContent="Reading…";
- try{({z:zip,d:data,e:events,s:scene}=await read(file));tl=timeline(events);
+ try{({z:zip,d:data,e:events,s:scene}=await read(file));removeArrows(data,events,scene);tl=timeline(events);
   m.textContent=`BPM ${data.bpm}, ${data.strumLines.length} strum lines, ${(scene.cameras||[]).length} cameras.`;
   const ll=$("lineList"),opp=$("opp");ll.innerHTML="";opp.innerHTML="";
   data.strumLines.forEach((l,i)=>{const n=count(l);if(!n)return;
@@ -328,7 +353,7 @@ function buildCams(){const box=$("cams");box.innerHTML="";const ids=camIds();
   box.append(el("label",{className:"f"},`Camera ${id}`,s))})}
 
 $("apply").onclick=async()=>{const r=$("result");r.className="msg";
- try{({z:zip,d:data,e:events,s:scene}=await read(file));
+ try{({z:zip,d:data,e:events,s:scene}=await read(file));const gone=removeArrows(data,events,scene);tl=timeline(events);
   const dist=+$("dist").value||20,props={easingType:$("ease").value,mode:"focus",transitionTime:+$("dur").value||0,transitionTimeUnit:$("unit").value};
   const cams=scene.cameras=scene.cameras||[],packs=events.action_packs=events.action_packs||[],own={},packFor={};let made=0;
   camIds().forEach(id=>{own[id]=($("cam"+id)||{}).value;if(own[id]==="wide"||!cams[id])return;
@@ -342,7 +367,7 @@ $("apply").onclick=async()=>{const r=$("result");r.className="msg";
       n.props.onPressEvent=merged[key];added++}else kept++;return}
     if(ok){n.props.onPressEvent=packFor[c][k];added++}else skipped++})}));
   zip.file("data.json",JSON.stringify(data));zip.file("events.json",JSON.stringify(events));zip.file("scene.json",JSON.stringify(scene));outBlob=await zip.generateAsync({type:"blob",compression:"DEFLATE"});dlApi=(window.claude&&window.claude.use)?await claude.use("downloads").catch(()=>null):null;
-  r.textContent=`Made ${made*4} direction cameras and ${made*4} event packs. Added ${added} camera bumps, skipped ${skipped} notes while the camera was elsewhere, kept ${kept} notes that already had events.`;$("dl").hidden=false}
+  r.textContent=`Made ${made*4} direction cameras and ${made*4} event packs. Added ${added} camera bumps, skipped ${skipped} notes while the camera was elsewhere, kept ${kept} notes that already had events.`;if(gone)r.append(" ",el("span",{textContent:"Replaced the old arrow camera."}));$("dl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 
 let outBlob,dlApi;
@@ -632,6 +657,7 @@ const S={
 "Instant kill":["Muerte instantánea","Morte instantânea"],
 "Play animation":["Reproducir animación","Tocar animação"],
 "Open your .fmp level first.":["Abre primero tu nivel .fmp.","Abra primeiro sua fase .fmp."],
+"Replaced the old arrow camera.":["Se reemplazó la cámara de flechas anterior.","A câmera de setas antiga foi substituída."],
 "Add the chart file first.":["Añade primero el archivo de chart.","Adicione primeiro o arquivo de chart."],
 "Could not read this chart. Supported: V-Slice, Psych (legacy FNF) and Codename charts.":["No se pudo leer este chart. Compatibles: V-Slice, Psych (FNF clásico) y Codename.","Não foi possível ler este chart. Compatíveis: V-Slice, Psych (FNF clássico) e Codename."],
 "Few chart notes matched. Check that your level was imported from this chart, or change the time offset.":["Pocas notas del chart coincidieron. Comprueba que tu nivel se importó de este chart, o cambia el desfase de tiempo.","Poucas notas do chart combinaram. Verifique se sua fase foi importada deste chart ou mude o deslocamento de tempo."]
