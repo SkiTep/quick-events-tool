@@ -11,7 +11,9 @@
 --glass:rgba(40,110,255,.10);--edge:rgba(120,180,255,.35);--text:#eef5ff;--soft:#9fbdf0}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%}html{background:#000;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{color:var(--text);font:16px/1.5 "Exo 2",system-ui,sans-serif}
-body::before{content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;background:linear-gradient(180deg,#0040ff 0%,#0022a0 22%,#00104f 50%,#000418 78%,#000 100%)}
+html,body{height:100%;overflow:hidden}
+body{background:linear-gradient(180deg,#0040ff 0%,#0022a0 22%,#00104f 50%,#000418 78%,#000 100%)}
+#scroller{height:100%;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
 main{max-width:760px;margin:0 auto;padding:32px max(18px,env(safe-area-inset-right,0px)) 60px max(18px,env(safe-area-inset-left,0px))}
 h1{font-size:clamp(34px,8vw,56px);font-weight:800;margin:0 0 4px;background:linear-gradient(100deg,#fff 30%,#7fc0ff 50%,#fff 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
 h2{font-size:20px;margin:0 0 12px}.sub{color:var(--soft);margin:0 0 24px}
@@ -46,7 +48,7 @@ button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid
 #langRow.hide{opacity:0;pointer-events:none}
 a.btn{font:inherit;font-weight:600;border-radius:12px;padding:12px 22px;min-height:44px;display:inline-flex;align-items:center;color:#fff;text-decoration:none;background:linear-gradient(160deg,#9fd0ff,#2f7dff 55%,#0033cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(47,125,255,.5)}
 a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
-</style></head><body><main>
+</style></head><body><div id="scroller"><main>
 <h1>Quick Events Tool</h1>
 <p class="sub">Tools for Funky Maker: Mobile! levels. Your file stays in your browser.</p>
 <div id="home" class="cards">
@@ -152,7 +154,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <section id="snKindsSec" class="panel" hidden><h2>3. Note kinds</h2><p class="msg" style="margin:0 0 6px">Choose what each kind of note does.</p>
 <label class="f">Minimum health (%)<input id="snMin" type="number" value="1" min="0" step="any"></label><div id="snKinds"></div></section>
 <section id="snGo" class="panel" hidden><h2>4. Apply and download</h2>
-<button id="snApply">Apply special notes</button><p id="snResult" class="msg"></p><p id="snWarn" class="msg err" hidden>Few chart notes matched. Check that your level was imported from this chart, or change the time offset.</p><button id="snDl" hidden>Download level</button></section></div></main>
+<button id="snApply">Apply special notes</button><p id="snResult" class="msg"></p><p id="snWarn" class="msg err" hidden>Few chart notes matched. Check that your level was imported from this chart, or change the time offset.</p><button id="snDl" hidden>Download level</button></section></div></main></div>
 <script>
 const EASE=[["default","Default"],["linear","Linear"],["cubic","Cubic"],["expo","Exponential"],["back","Back"],["elastic","Elastic"],["bounce","Bounce"],["circ","Circ"],["slow","Slow"]];
 const DIR=[[-1,0],[0,1],[0,-1],[1,0]];
@@ -234,8 +236,8 @@ $("bzTrack").onclick=e=>{const grid=e.target.closest(".beatGridRow");if(!grid)re
  bzOverride[i]=bzBrush;bzRecalc();bzRefresh()};
 const nz=(v,d)=>v==null?d:v;
 let homeY=0;
-function openTool(id){homeY=window.pageYOffset||document.documentElement.scrollTop||0;$("home").hidden=true;$(id).hidden=false;scrollTo(0,0)}
-function closeTool(id){$(id).hidden=true;$("home").hidden=false;scrollTo(0,homeY)}
+function openTool(id){homeY=$("scroller").scrollTop;$("home").hidden=true;$(id).hidden=false;$("scroller").scrollTop=0}
+function closeTool(id){$(id).hidden=true;$("home").hidden=false;$("scroller").scrollTop=homeY}
 const count=l=>l.reduce((s,x)=>s+x.length,0);
 function badMsg(e){return e&&e.message==="jszip"?"Couldn’t load the zip tool. Check your internet connection and reload the page.":"This doesn’t look like a Funky Maker level. Choose a .fmp file saved from the app."}
 async function read(f){if(!window.JSZip)throw new Error("jszip");const z=await JSZip.loadAsync(f),j=async n=>JSON.parse(await z.file(n).async("string"));
