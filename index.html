@@ -475,6 +475,7 @@ let snFile,snObjs=[],snChart=null,snBlob,snApi;
 const SN_ACTS=[["none","Nothing"],["damage","Damage"],["kill","Instant kill"],["anim","Play animation"]];
 function snBuild(){const box=$("snKinds");box.innerHTML="";if(!snChart)return;const arr=snChart.diffs[$("snDiff").value]||[],cnt={};
  arr.forEach(n=>{const k=n.k||"normal";cnt[k]=(cnt[k]||0)+1});
+ if(Object.keys(cnt).every(k=>k==="normal"))box.append(el("p",{className:"msg",textContent:"This chart has no special notes, only normal ones. You don’t need this tool unless you want to change the normal notes."}));
  Object.keys(cnt).forEach((k,i)=>{const sel=(id,opts,v)=>{const s=el("select",{id});opts.forEach(([a,b])=>s.append(el("option",{value:a,textContent:b})));s.value=v;return s};
   const row=(t,c)=>el("label",{className:"f"},t,c),kc=el("div",{className:"kc"},el("strong",{textContent:`${k} (${cnt[k]})`}));
   const upd=()=>{ao.hidden=!($("snP"+i).value==="anim"||$("snM"+i).value==="anim");dm.hidden=!($("snP"+i).value==="damage"||$("snM"+i).value==="damage")};
@@ -508,7 +509,7 @@ $("snChart").onchange=async e=>{const f=e.target.files[0],m=$("snChartMsg");m.cl
 $("snApply").onclick=async()=>{const r=$("snResult");r.className="msg";
  if(!snFile){r.className="msg err";r.textContent="Open your .fmp level first.";return}
  if(!snChart){r.className="msg err";r.textContent="Add the chart file first.";return}
- try{const o=await read(snFile),packs=o.e.action_packs=o.e.action_packs||[],opp=+$("snOpp").value,off=+$("snOff").value||0,swap=$("snSwap").checked,mn=+$("snMin").value||0;
+ try{const o=await read(snFile),packs=o.e.action_packs=o.e.action_packs||[],opp=$("snOpp").value?+$("snOpp").value:-1,off=+$("snOff").value||0,swap=$("snSwap").checked,mn=+$("snMin").value||0;
   const kinds=[...new Set((snChart.diffs[$("snDiff").value]||[]).map(n=>n.k||"normal"))],cfg={};
   kinds.forEach((k,i)=>{cfg[k]={who:$("snW"+i).value,style:$("snS"+i).value,press:$("snP"+i).value,miss:$("snM"+i).value,dmg:+$("snD"+i).value||0,obj:+$("snO"+i)?.value,anims:[0,1,2,3].map(a=>+$("snA"+i+a)?.value)}});
   const idx={};[0,opp].forEach(s=>{idx[s]=[0,1,2,3].map(l=>(o.d.strumLines[s]?.[l]||[]).map(n=>({n,ms:n.start*1000,used:false})).sort((a,b)=>a.ms-b.ms))});
@@ -658,6 +659,7 @@ const S={
 "Play animation":["Reproducir animación","Tocar animação"],
 "Open your .fmp level first.":["Abre primero tu nivel .fmp.","Abra primeiro sua fase .fmp."],
 "Replaced the old arrow camera.":["Se reemplazó la cámara de flechas anterior.","A câmera de setas antiga foi substituída."],
+"This chart has no special notes, only normal ones. You don’t need this tool unless you want to change the normal notes.":["Este chart no tiene notas especiales, solo normales. No necesitas esta herramienta a menos que quieras cambiar las notas normales.","Este chart não tem notas especiais, só normais. Você não precisa desta ferramenta, a menos que queira mudar as notas normais."],
 "Add the chart file first.":["Añade primero el archivo de chart.","Adicione primeiro o arquivo de chart."],
 "Could not read this chart. Supported: V-Slice, Psych (legacy FNF) and Codename charts.":["No se pudo leer este chart. Compatibles: V-Slice, Psych (FNF clásico) y Codename.","Não foi possível ler este chart. Compatíveis: V-Slice, Psych (FNF clássico) e Codename."],
 "Few chart notes matched. Check that your level was imported from this chart, or change the time offset.":["Pocas notas del chart coincidieron. Comprueba que tu nivel se importó de este chart, o cambia el desfase de tiempo.","Poucas notas do chart combinaram. Verifique se sua fase foi importada deste chart ou mude o deslocamento de tempo."]
