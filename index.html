@@ -122,7 +122,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <section id="bzSetup" class="panel" hidden><h2>2. Zoom options</h2>
 <div class="panel" style="padding:14px;margin:0 0 12px"><h3 style="margin:0 0 10px">Zoom In</h3>
 <label class="f">Value (1 = normal, 0 = strongest zoom in)<input id="bzInValue" type="number" value="0.90" min="0" max="1" step="0.01"></label>
-<label class="f">Duration<input id="bzInDur" type="number" value="0.10" min="0" step="0.05"></label>
+<label class="f">Duration<input id="bzInDur" type="number" value="0" min="0" step="0.05"></label>
 <label class="f">Time Unit<select id="bzInUnit"><option value="seconds">Seconds</option><option value="beats">Beats</option></select></label>
 <label class="f">Easing Type<select id="bzInEase"></select></label></div>
 <div class="panel" style="padding:14px;margin:0"><h3 style="margin:0 0 10px">Zoom Out</h3>
@@ -213,9 +213,12 @@ function bzHookSong(a){bzAudio=a;bzNow=-1;$("bzBeats").scrollTop=0;$("bzHead").s
  const bar=$("bzSong").querySelector('input[type="range"]');
  if(bar){bar.parentNode.hidden=true;bar.style.width="100%";$("bzBar").replaceChildren(bar);
   // only the slider may scroll the grid: it jumps there while you drag
-  const jump=()=>{const h=bzRowH();if(!h||bzBeats.length<2)return;const t=bar.value/1000*bzAudio.duration;
-   $("bzBeats").scrollTop=t/(bzBeats[1]-bzBeats[0])*h;if(bzAudio.paused){bzAudio.seek(t);bzDraw()}};
-  bar.addEventListener("input",jump);bar.addEventListener("change",()=>{jump();bzDraw()})}
+  // dragging pauses the song; letting go plays it again if it was playing
+  let resume=null;
+  const jump=()=>{const h=bzRowH();if(!h||bzBeats.length<2)return;const t=bar.value/1000*a.duration;
+   $("bzBeats").scrollTop=t/(bzBeats[1]-bzBeats[0])*h;a.seek(t);bzDraw()};
+  bar.addEventListener("input",()=>{if(resume===null){resume=!a.paused;if(resume)a.pause()}jump()});
+  bar.addEventListener("change",()=>{jump();if(resume)a.play();resume=null})}
  const icon=()=>{if(a===bzAudio){$("bzPlay").textContent=a.paused?"▶︎":"❚❚";$("bzPlay").setAttribute("aria-label",a.paused?"Play":"Pause")}};
  a.addEventListener("loaded",()=>{bzEnsureDuration(a.duration);bzDraw()});
  a.addEventListener("timeupdate",bzDraw);a.addEventListener("play",icon);a.addEventListener("pause",icon)}
@@ -280,8 +283,12 @@ async function attachSong(z,msgEl,host){
  p.addEventListener("timeupdate",upd);
  p.addEventListener("play",()=>playBtn.textContent="Pause");p.addEventListener("pause",()=>playBtn.textContent="Play");
  playBtn.onclick=()=>p.paused?p.play():p.pause();
- bar.oninput=()=>{drag=true;time.textContent=fmtTime(bar.value/1000*p.duration)+" / "+fmtTime(p.duration)};
- bar.onchange=()=>{drag=false;p.seek(bar.value/1000*p.duration)};
+ let resume=false;
+ const release=()=>{if(!drag)return;drag=false;p.seek(bar.value/1000*p.duration);if(resume){resume=false;p.play()}};
+ bar.oninput=()=>{if(!drag){drag=true;resume=!p.paused;if(resume)p.pause()}time.textContent=fmtTime(bar.value/1000*p.duration)+" / "+fmtTime(p.duration)};
+ bar.onchange=release;
+ // also catch a release that ends where it started, which sends no change event
+ ["pointerup","pointercancel","touchend"].forEach(n=>bar.addEventListener(n,()=>setTimeout(release,0)));
  const load=async(arrayBuf,label)=>{note.className="msg";note.textContent="Loading song…";playBtn.disabled=bar.disabled=true;
   try{const ab=await new Promise((res,rej)=>{const pr=songCtx.decodeAudioData(arrayBuf,res,rej);if(pr&&pr.catch)pr.catch(rej)});p.setBuffer(ab);nameEl.textContent=label;playBtn.disabled=bar.disabled=false;
    note.textContent="Loaded, "+fmtTime(ab.duration)+" long. Press Play.";upd();return true}
