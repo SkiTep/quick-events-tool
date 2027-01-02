@@ -115,8 +115,8 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <button id="missApply">Add miss animations</button><p id="missResult" class="msg"></p><button id="missDl" hidden>Download level</button></section></div>
 <div id="gtView" hidden><button class="back" id="gtBack">Back to tools</button>
 <details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
-<ol id="gtSteps"><li><strong>Finish your chart and characters.</strong> Each character needs a strum line, with animation 0 as idle and 1 to 4 as left, down, up, right.</li><li><strong>Open a .fmp or .fnmm level</strong> that has no ghost trail yet.</li><li><strong>Choose the settings:</strong> who gets the trail, ghost opacity (0.1 to 1) and fade time in seconds.</li><li><strong>Add ghost trail.</strong> Each double, triple or quad note gets one fading ghost copy.</li><li><strong>Download</strong> your level and test it in Funky Maker Mobile.</li></ol></details>
-<section class="panel"><h2>1. Open your level</h2><p class="msg">Use a .fmp or .fnmm file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.</p>
+<ol id="gtSteps"><li><strong>Finish your chart and characters.</strong> Each character needs a strum line, with animation 0 as idle and 1 to 4 as left, down, up, right.</li><li><strong>Open a .fmp level</strong> that has no ghost trail yet.</li><li><strong>Choose the settings:</strong> who gets the trail, ghost opacity (0.1 to 1) and fade time in seconds.</li><li><strong>Add ghost trail.</strong> Each arrow in a chord shows its own fading ghost. The tool adds one copy chart per character that triggers them; your main chart is not changed.</li><li><strong>Download</strong> your level and test it in Funky Maker Mobile.</li></ol></details>
+<section class="panel"><h2>1. Open your level</h2><p class="msg">Use a .fmp file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.</p>
 <label class="drop"><input id="gtFile" type="file"><span id="gtFname">Tap to choose a level</span></label><p id="gtMsg" class="msg"></p></section>
 <section id="gtSet" class="panel" hidden><h2>2. Settings</h2>
 <label class="f">Who gets the ghost trail<select id="gtWho"><option value="all">All characters</option><option value="player">Player only</option><option value="opp">Opponents only</option></select></label>
@@ -546,21 +546,19 @@ $("snDl").onclick=()=>saveOut(snBlob,snFile.name,$("snResult"),snApi);
 function ghostApply(d,e,s,side,obj,alpha,fade){
  const ns=(d.strumLines[side]||[]).flatMap((a,l)=>a.map(n=>({n,l}))).sort((a,b)=>a.n.start-b.n.start),groups=[];
  for(const x of ns){const g=groups[groups.length-1];if(g&&x.n.start-g[0].n.start<=.01)g.push(x);else groups.push([x])}
- const chords=groups.filter(g=>g.length>1),count=chords.length?1:0;
+ const chords=groups.filter(g=>g.length>1),lanes=[...new Set(chords.flatMap(g=>g.map(x=>x.l)))].sort(),count=lanes.length;
  if(!count)return{chords:0,count:0};
  const objs=s.objects,base=objs[obj],ghosts=[...Array(count)].map(()=>({...JSON.parse(JSON.stringify(base)),strumLine:-1,opacity:0}));
  objs.splice(obj,0,...ghosts);
- const src=d.strumLines[side],copies=ghosts.map(g=>{const c=src.map(()=>[]);g.strumLine=d.strumLines.push(c)-1;return c});
+ ghosts.forEach(g=>g.strumLine=-1);
  const remap=x=>{if(x&&typeof x==="object")for(const k in x){if(k==="object"&&typeof x[k]==="number"){if(x[k]>=obj)x[k]+=count}else remap(x[k])}};
  [d,e,s].forEach(remap);
  const main=obj+count,ids=ghosts.map((_,i)=>obj+i),P=e.action_packs=e.action_packs||[],E=e.events=e.events||[];
  [...E,...P].forEach(x=>{const add=[];(x.actions||[]).forEach(a=>{if(a.props&&a.props.object===main&&a.type!=="ObjectAnimationSet"&&a.type!=="ObjectChartChange")ids.forEach(g=>add.push({type:a.type,props:{...a.props,object:g}}))});if(add.length)x.actions.push(...add)});
  const op=(o,value,t)=>({type:"ObjectOpacitySet",props:{object:o,value,transitionTime:t,transitionTimeUnit:"seconds"}});
- const fades=ids.map(g=>P.push({actions:[op(g,alpha,0),op(g,0,fade)]})-1);
- for(const g of chords){const o=[...g].sort((a,b)=>(b.n.duration||0)-(a.n.duration||0)),acts=[];
-  o.slice(1,count+1).forEach((x,i)=>{const n=JSON.parse(JSON.stringify(x.n));delete n.props;copies[i][x.l].push(n);acts.push({type:"RunActionPack",props:{actionPack:fades[i]}})});
-  E.push({time:g[0].n.start,actions:acts})}
- E.sort((a,b)=>a.time-b.time);
+ const copy=d.strumLines[side].map(()=>[]);d.strumLines.push(copy);
+ const packFor=lanes.map((l,i)=>P.push({actions:[{type:"ObjectAnimationSet",props:{object:ids[i],anim:l+1}},op(ids[i],alpha,0),op(ids[i],0,fade)]})-1);
+ for(const g of chords)g.forEach(x=>{const n=JSON.parse(JSON.stringify(x.n));n.props={onPressEvent:packFor[lanes.indexOf(x.l)]};copy[x.l].push(n)});
  return{chords:chords.length,count}
 }
 async function gtTargets(o,who){const ob=o.s.objects||[],lines=o.d.strumLines.length,found=new Map(),ok=l=>l>=0&&l<lines;
@@ -574,7 +572,7 @@ let gtFile,gtBlob,gtApi;
 $("enterGt").onclick=()=>openTool("gtView");
 $("gtBack").onclick=()=>closeTool("gtView");
 $("gtFile").onchange=async ev=>{const f=ev.target.files[0],m=$("gtMsg");m.className="msg";m.textContent="";gtFile=null;$("gtSet").hidden=true;if(!f)return;
- if(!/\.(fmp|fnmm)$/i.test(f.name)){m.className="msg err";m.textContent="This level type isn’t supported. Choose a .fmp or .fnmm file.";return}
+ if(!/\.(fmp|fnmm)$/i.test(f.name)){m.className="msg err";m.textContent="This level type isn’t supported. Choose a .fmp file.";return}
  try{await read(f);gtFile=f;$("gtFname").textContent=f.name;$("gtSet").hidden=false;$("gtDl").hidden=true;$("gtResult").textContent=""}
  catch(e){m.className="msg err";m.textContent=badMsg(e)}};
 $("gtApply").onclick=async()=>{const r=$("gtResult");r.className="msg";$("gtDl").hidden=true;
@@ -590,9 +588,17 @@ $("enterSn").onclick=()=>openTool("snView");
 $("snBack").onclick=()=>closeTool("snView");
 (function(){
 const S={
+"Cancelled.":["Cancelado.", "Cancelado."],
+"Download blocked by this browser. Open the page in Chrome and try again.":["Este navegador bloqueó la descarga. Abre la página en Chrome e inténtalo de nuevo.", "Este navegador bloqueou o download. Abra a página no Chrome e tente de novo."],
+
+"Values are from 0 to 1. A lower value zooms in; 1 is the normal view. Zoom In and Zoom Out are triggered at the same time.":["Los valores van de 0 a 1. Un valor menor acerca la cámara; 1 es la vista normal. Zoom In y Zoom Out se activan al mismo tiempo.", "Os valores vão de 0 a 1. Um valor menor aproxima a câmera; 1 é a visão normal. Zoom In e Zoom Out são ativados ao mesmo tempo."],
+"Choose":["Elige", "Escolha"],
+", then tap the beat where that interval begins. OFF suppresses that interval; the next explicitly set 1, 2 or 4 beat pattern still starts normally.":[", y toca el beat donde empieza ese intervalo. OFF anula ese intervalo; el siguiente patrón de 1, 2 o 4 beats que pongas empieza con normalidad.", ", e toque no beat onde esse intervalo começa. OFF anula esse intervalo; o próximo padrão de 1, 2 ou 4 beats que você definir começa normalmente."],
+"Vertical beat grid · scroll up or down. Each square is one beat. OFF removes zooms from that beat through the interval until your next explicit 1, 2 or 4 setting. Later settings stay in place.":["Cuadrícula vertical de beats · desliza arriba o abajo. Cada cuadro es un beat. OFF quita los zooms desde ese beat hasta tu siguiente ajuste de 1, 2 o 4. Los ajustes posteriores se mantienen.", "Grade vertical de beats · role para cima ou para baixo. Cada quadrado é um beat. OFF remove os zooms a partir desse beat até o seu próximo ajuste de 1, 2 ou 4. Os ajustes seguintes são mantidos."],
+
 "Adds fading ghost copies on double, triple and quad notes.":["Añade copias fantasma que se desvanecen en notas dobles, triples y cuádruples.", "Adiciona cópias fantasma que desaparecem aos poucos em notas duplas, triplas e quádruplas."],
 "Ghost Trail":["Rastro fantasma", "Rastro fantasma"],
-"Use a .fmp or .fnmm file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.":["Usa un archivo .fmp o .fnmm que aún no tenga rastro fantasma. Las animaciones 1 a 4 deben ser izquierda, abajo, arriba y derecha.", "Use um arquivo .fmp ou .fnmm que ainda não tenha rastro fantasma. As animações 1 a 4 devem ser esquerda, baixo, cima e direita."],
+"Use a .fmp file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.":["Usa un archivo .fmp que aún no tenga rastro fantasma. Las animaciones 1 a 4 deben ser izquierda, abajo, arriba y derecha.", "Use um arquivo .fmp que ainda não tenha rastro fantasma. As animações 1 a 4 devem ser esquerda, baixo, cima e direita."],
 "Tap to choose a level":["Toca para elegir un nivel", "Toque para escolher uma fase"],
 "2. Settings":["2. Ajustes", "2. Configurações"],
 "Who gets the ghost trail":["Quién tiene el rastro fantasma", "Quem recebe o rastro fantasma"],
@@ -602,7 +608,7 @@ const S={
 "Ghost opacity":["Opacidad del fantasma", "Opacidade do fantasma"],
 "Fade time (seconds)":["Tiempo de desvanecimiento (segundos)", "Tempo para sumir (segundos)"],
 "Add ghost trail":["Añadir rastro fantasma", "Adicionar rastro fantasma"],
-"This level type isn’t supported. Choose a .fmp or .fnmm file.":["Este tipo de nivel no es compatible. Elige un archivo .fmp o .fnmm.", "Este tipo de fase não é compatível. Escolha um arquivo .fmp ou .fnmm."],
+"This level type isn’t supported. Choose a .fmp file.":["Este tipo de nivel no es compatible. Elige un archivo .fmp.", "Este tipo de fase não é compatível. Escolha um arquivo .fmp."],
 "No character with chords was found.":["No se encontró ningún personaje con acordes.", "Nenhum personagem com acordes foi encontrado."],
 "Zoom options":["Opciones de zoom","Opções de zoom"],
 "Zoom In":["Acercar","Aproximar"],
@@ -770,5 +776,5 @@ function apply(){document.documentElement.lang=lang==="pt"?"pt-BR":lang;steps.in
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")tr(m.target);else m.addedNodes.forEach(a=>a.nodeType===3?tr(a):a.nodeType===1&&walk(a))}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 try{lang=localStorage.getItem("fnt-lang")||"en"}catch(e){}
 const sel=$("lang");sel.value=lang;sel.onchange=()=>{lang=sel.value;try{localStorage.setItem("fnt-lang",lang)}catch(e){}apply()};apply()})();
-</script><script>{const G={"en": "<li><strong>Finish your chart and characters.<\/strong> Each character needs a strum line, with animation 0 as idle and 1 to 4 as left, down, up, right.<\/li><li><strong>Open a .fmp or .fnmm level<\/strong> that has no ghost trail yet.<\/li><li><strong>Choose the settings:<\/strong> who gets the trail, ghost opacity (0.1 to 1) and fade time in seconds.<\/li><li><strong>Add ghost trail.<\/strong> Each double, triple or quad note gets one fading ghost copy.<\/li><li><strong>Download<\/strong> your level and test it in Funky Maker Mobile.<\/li>", "es": "<li><strong>Termina tu chart y tus personajes.<\/strong> Cada personaje necesita una strum line, con la animación 0 como idle y de la 1 a la 4 como izquierda, abajo, arriba, derecha.<\/li><li><strong>Abre un nivel .fmp o .fnmm<\/strong> que todavía no tenga ghost trail.<\/li><li><strong>Elige los ajustes:<\/strong> quién recibe el efecto, opacidad del fantasma (0.1 a 1) y tiempo de desvanecido en segundos.<\/li><li><strong>Añade el ghost trail.<\/strong> Cada nota doble, triple o cuádruple recibe una copia fantasma que se desvanece.<\/li><li><strong>Descarga<\/strong> tu nivel y pruébalo en Funky Maker Mobile.<\/li>", "pt": "<li><strong>Termine seu chart e seus personagens.<\/strong> Cada personagem precisa de uma strum line, com a animação 0 como idle e de 1 a 4 como esquerda, baixo, cima, direita.<\/li><li><strong>Abra uma fase .fmp ou .fnmm<\/strong> que ainda não tenha ghost trail.<\/li><li><strong>Escolha as configurações:<\/strong> quem recebe o efeito, opacidade do fantasma (0.1 a 1) e tempo de desaparecimento em segundos.<\/li><li><strong>Adicione o ghost trail.<\/strong> Cada nota dupla, tripla ou quádrupla ganha uma cópia fantasma que vai sumindo.<\/li><li><strong>Baixe<\/strong> sua fase e teste no Funky Maker Mobile.<\/li>"},show=()=>document.getElementById("gtSteps").innerHTML=G[document.getElementById("lang").value]||G.en;document.getElementById("lang").addEventListener("change",show);show()}</script>
+</script><script>{const G={"en": "<li><strong>Finish your chart and characters.<\/strong> Each character needs a strum line, with animation 0 as idle and 1 to 4 as left, down, up, right.<\/li><li><strong>Open a .fmp level<\/strong> that has no ghost trail yet.<\/li><li><strong>Choose the settings:<\/strong> who gets the trail, ghost opacity (0.1 to 1) and fade time in seconds.<\/li><li><strong>Add ghost trail.<\/strong> Each note in a chord gets its own fading ghost: 2 for doubles, 3 for triples, 4 for quads.<\/li><li><strong>Download<\/strong> your level and test it in Funky Maker Mobile.<\/li>", "es": "<li><strong>Termina tu chart y tus personajes.<\/strong> Cada personaje necesita una strum line, con la animación 0 como idle y de la 1 a la 4 como izquierda, abajo, arriba, derecha.<\/li><li><strong>Abre un nivel .fmp<\/strong> que todavía no tenga ghost trail.<\/li><li><strong>Elige los ajustes:<\/strong> quién recibe el efecto, opacidad del fantasma (0.1 a 1) y tiempo de desvanecido en segundos.<\/li><li><strong>Añade el ghost trail.<\/strong> Cada flecha de un acorde muestra su propio fantasma que se desvanece. La herramienta añade un chart copia por personaje que los activa; tu chart principal no cambia.<\/li><li><strong>Descarga<\/strong> tu nivel y pruébalo en Funky Maker Mobile.<\/li>", "pt": "<li><strong>Termine seu chart e seus personagens.<\/strong> Cada personagem precisa de uma strum line, com a animação 0 como idle e de 1 a 4 como esquerda, baixo, cima, direita.<\/li><li><strong>Abra uma fase .fmp<\/strong> que ainda não tenha ghost trail.<\/li><li><strong>Escolha as configurações:<\/strong> quem recebe o efeito, opacidade do fantasma (0.1 a 1) e tempo de desaparecimento em segundos.<\/li><li><strong>Adicione o ghost trail.<\/strong> Cada seta de um acorde mostra seu próprio fantasma que vai sumindo. A ferramenta adiciona um chart cópia por personagem que os ativa; seu chart principal não muda.<\/li><li><strong>Baixe<\/strong> sua fase e teste no Funky Maker Mobile.<\/li>"},show=()=>document.getElementById("gtSteps").innerHTML=G[document.getElementById("lang").value]||G.en;document.getElementById("lang").addEventListener("change",show);show()}</script>
 </body></html>
