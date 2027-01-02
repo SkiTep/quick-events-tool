@@ -57,6 +57,7 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <div class="card"><p>Plays a miss animation when the player misses a note.</p><div class="cardRow"><h2>Miss Animations</h2><button id="enterMiss">Enter</button></div></div>
 <div class="card"><p>Zooms the camera to the beat, and you can change the rhythm partway through the song.</p><div class="cardRow"><h2>BPM Zooms</h2><button id="enterBz">Enter</button></div></div>
 <div class="card"><p>Gives the chart's special note kinds (bullet, mine...) their own style and actions.</p><div class="cardRow"><h2>Special Notes</h2><button id="enterSn">Enter</button></div></div>
+<div class="card"><p>Adds fading ghost copies on double, triple and quad notes.</p><div class="cardRow"><h2>Ghost Trail</h2><button id="enterGt">Enter</button></div></div>
 <div class="card soon"><p>A new tool will go here.</p><div class="cardRow"><h2>Coming soon</h2></div></div>
 <label class="f" id="langRow" style="margin-top:10px"><span>Language</span><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="pt">Português (Brasil)</option></select></label>
 </div>
@@ -112,6 +113,14 @@ a.btn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 <label class="f">Left<select id="missA0"></select></label><label class="f">Down<select id="missA1"></select></label><label class="f">Up<select id="missA2"></select></label><label class="f">Right<select id="missA3"></select></label></section>
 <section id="missGo" class="panel" hidden><h2>3. Apply and download</h2>
 <button id="missApply">Add miss animations</button><p id="missResult" class="msg"></p><button id="missDl" hidden>Download level</button></section></div>
+<div id="gtView" hidden><button class="back" id="gtBack">Back to tools</button>
+<section class="panel"><h2>1. Open your level</h2><p class="msg">Use a .fmp or .fnmm file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.</p>
+<label class="drop"><input id="gtFile" type="file"><span id="gtFname">Tap to choose a level</span></label><p id="gtMsg" class="msg"></p></section>
+<section id="gtSet" class="panel" hidden><h2>2. Settings</h2>
+<label class="f">Who gets the ghost trail<select id="gtWho"><option value="all">All characters</option><option value="player">Player only</option><option value="opp">Opponents only</option></select></label>
+<label class="f">Ghost opacity<input id="gtAlpha" type="number" min="0.1" max="1" step="0.1" value="0.5"></label>
+<label class="f">Fade time (seconds)<input id="gtFade" type="number" min="0.05" step="0.05" value="0.50"></label>
+<button id="gtApply">Add ghost trail</button><p id="gtResult" class="msg"></p><button id="gtDl" hidden>Download level</button></section></div>
 <div id="bzView" hidden><button class="back" id="bzBack">Back to tools</button>
 <details class="panel" open><summary><h2 style="display:inline">Before you start</h2></summary>
 <ol id="bzSteps"><li><strong>Open your .fmp file</strong> below.</li><li><strong>Set Zoom In and Zoom Out:</strong> each has its own value, duration, time unit and easing type.</li><li><strong>Build the beat pattern:</strong> scroll the vertical timeline and tap a square to set 4 beats, 2 beats, 1 beat or OFF from that point onward.</li><li><strong>Add BPM zooms</strong> and download your updated level.</li></ol>
@@ -532,10 +541,67 @@ $("snApply").onclick=async()=>{const r=$("snResult");r.className="msg";
   r.textContent=`Matched ${matched} of ${total} chart notes. Styled ${styled} notes. Added ${pn} press actions and ${mnn} miss actions.`;$("snDl").hidden=false}
  catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
 $("snDl").onclick=()=>saveOut(snBlob,snFile.name,$("snResult"),snApi);
+function ghostApply(d,e,s,side,obj,alpha,fade){
+ const ns=(d.strumLines[side]||[]).flatMap((a,l)=>a.map(n=>({n,l}))).sort((a,b)=>a.n.start-b.n.start),groups=[];
+ for(const x of ns){const g=groups[groups.length-1];if(g&&x.n.start-g[0].n.start<=.01)g.push(x);else groups.push([x])}
+ const chords=groups.filter(g=>g.length>1),count=chords.length?1:0;
+ if(!count)return{chords:0,count:0};
+ const objs=s.objects,base=objs[obj],ghosts=[...Array(count)].map(()=>({...JSON.parse(JSON.stringify(base)),strumLine:-1,opacity:0}));
+ objs.splice(obj,0,...ghosts);
+ const src=d.strumLines[side],copies=ghosts.map(g=>{const c=src.map(()=>[]);g.strumLine=d.strumLines.push(c)-1;return c});
+ const remap=x=>{if(x&&typeof x==="object")for(const k in x){if(k==="object"&&typeof x[k]==="number"){if(x[k]>=obj)x[k]+=count}else remap(x[k])}};
+ [d,e,s].forEach(remap);
+ const main=obj+count,ids=ghosts.map((_,i)=>obj+i),P=e.action_packs=e.action_packs||[],E=e.events=e.events||[];
+ [...E,...P].forEach(x=>{const add=[];(x.actions||[]).forEach(a=>{if(a.props&&a.props.object===main&&a.type!=="ObjectAnimationSet"&&a.type!=="ObjectChartChange")ids.forEach(g=>add.push({type:a.type,props:{...a.props,object:g}}))});if(add.length)x.actions.push(...add)});
+ const op=(o,value,t)=>({type:"ObjectOpacitySet",props:{object:o,value,transitionTime:t,transitionTimeUnit:"seconds"}});
+ const fades=ids.map(g=>P.push({actions:[op(g,alpha,0),op(g,0,fade)]})-1);
+ for(const g of chords){const o=[...g].sort((a,b)=>(b.n.duration||0)-(a.n.duration||0)),acts=[];
+  o.slice(1,count+1).forEach((x,i)=>{const n=JSON.parse(JSON.stringify(x.n));delete n.props;copies[i][x.l].push(n);acts.push({type:"RunActionPack",props:{actionPack:fades[i]}})});
+  E.push({time:g[0].n.start,actions:acts})}
+ E.sort((a,b)=>a.time-b.time);
+ return{chords:chords.length,count}
+}
+async function gtTargets(o,who){const ob=o.s.objects||[],lines=o.d.strumLines.length,found=new Map(),ok=l=>l>=0&&l<lines;
+ for(let i=0;i<ob.length;i++){if(!ok(ob[i].strumLine))continue;const f=o.z.file(`sprites/${ob[i].spr}/sprite.json`);
+  if(f&&(JSON.parse(await f.async("string")).data||[]).length>=5)found.set(i,ob[i].strumLine)}
+ const have=new Set(found.values());
+ for(const ev of o.e.events||[])for(const x of ev.actions||[])if(x.type==="ObjectChartChange"&&ok(x.props.strumLine)&&!have.has(x.props.strumLine)&&ob[x.props.object]&&!found.has(x.props.object))found.set(x.props.object,x.props.strumLine);
+ ob.forEach(g=>{if(g.strumLine>=lines)g.strumLine=-1});
+ return[...found].filter(([,l])=>who==="all"||(who==="player")===(l===0)).sort((a,b)=>b[0]-a[0])}
+let gtFile,gtBlob,gtApi;
+$("enterGt").onclick=()=>openTool("gtView");
+$("gtBack").onclick=()=>closeTool("gtView");
+$("gtFile").onchange=async ev=>{const f=ev.target.files[0],m=$("gtMsg");m.className="msg";m.textContent="";gtFile=null;$("gtSet").hidden=true;if(!f)return;
+ if(!/\.(fmp|fnmm)$/i.test(f.name)){m.className="msg err";m.textContent="This level type isn’t supported. Choose a .fmp or .fnmm file.";return}
+ try{await read(f);gtFile=f;$("gtFname").textContent=f.name;$("gtSet").hidden=false;$("gtDl").hidden=true;$("gtResult").textContent=""}
+ catch(e){m.className="msg err";m.textContent=badMsg(e)}};
+$("gtApply").onclick=async()=>{const r=$("gtResult");r.className="msg";$("gtDl").hidden=true;
+ try{const o=await read(gtFile),done=[];
+  for(const[i,side]of await gtTargets(o,$("gtWho").value)){const name=o.s.objects[i].spr,n=ghostApply(o.d,o.e,o.s,side,i,+$("gtAlpha").value||.5,+$("gtFade").value||.5);if(n.chords)done.push(`${name}: ${n.chords} chords`)}
+  if(!done.length){r.textContent="No character with chords was found.";return}
+  o.z.file("data.json",JSON.stringify(o.d));o.z.file("events.json",JSON.stringify(o.e));o.z.file("scene.json",JSON.stringify(o.s));
+  gtBlob=await o.z.generateAsync({type:"blob",compression:"DEFLATE"});gtApi=window.claude?.use?await claude.use("downloads").catch(()=>null):null;
+  r.textContent=`Added ghost trail. ${done.join(", ")}.`;$("gtDl").hidden=false}
+ catch(e){r.className="msg err";r.textContent="Something went wrong while editing the level. Try opening the file again."}};
+$("gtDl").onclick=()=>saveOut(gtBlob,gtFile.name,$("gtResult"),gtApi);
 $("enterSn").onclick=()=>openTool("snView");
 $("snBack").onclick=()=>closeTool("snView");
 (function(){
 const S={
+"Adds fading ghost copies on double, triple and quad notes.":["Añade copias fantasma que se desvanecen en notas dobles, triples y cuádruples.", "Adiciona cópias fantasma que desaparecem aos poucos em notas duplas, triplas e quádruplas."],
+"Ghost Trail":["Rastro fantasma", "Rastro fantasma"],
+"Use a .fmp or .fnmm file that has no ghost trail yet. Animations 1 to 4 must be left, down, up, right.":["Usa un archivo .fmp o .fnmm que aún no tenga rastro fantasma. Las animaciones 1 a 4 deben ser izquierda, abajo, arriba y derecha.", "Use um arquivo .fmp ou .fnmm que ainda não tenha rastro fantasma. As animações 1 a 4 devem ser esquerda, baixo, cima e direita."],
+"Tap to choose a level":["Toca para elegir un nivel", "Toque para escolher uma fase"],
+"2. Settings":["2. Ajustes", "2. Configurações"],
+"Who gets the ghost trail":["Quién tiene el rastro fantasma", "Quem recebe o rastro fantasma"],
+"All characters":["Todos los personajes", "Todos os personagens"],
+"Player only":["Solo el jugador", "Só o jogador"],
+"Opponents only":["Solo los oponentes", "Só os oponentes"],
+"Ghost opacity":["Opacidad del fantasma", "Opacidade do fantasma"],
+"Fade time (seconds)":["Tiempo de desvanecimiento (segundos)", "Tempo para sumir (segundos)"],
+"Add ghost trail":["Añadir rastro fantasma", "Adicionar rastro fantasma"],
+"This level type isn’t supported. Choose a .fmp or .fnmm file.":["Este tipo de nivel no es compatible. Elige un archivo .fmp o .fnmm.", "Este tipo de fase não é compatível. Escolha um arquivo .fmp ou .fnmm."],
+"No character with chords was found.":["No se encontró ningún personaje con acordes.", "Nenhum personagem com acordes foi encontrado."],
 "Zoom options":["Opciones de zoom","Opções de zoom"],
 "Zoom In":["Acercar","Aproximar"],
 "Zoom Out":["Alejar","Afastar"],
@@ -665,6 +731,7 @@ const S={
 "Few chart notes matched. Check that your level was imported from this chart, or change the time offset.":["Pocas notas del chart coincidieron. Comprueba que tu nivel se importó de este chart, o cambia el desfase de tiempo.","Poucas notas do chart combinaram. Verifique se sua fase foi importada deste chart ou mude o deslocamento de tempo."]
 };
 const R=[
+[/^Added ghost trail\. (.*)\.$/,(m,l)=>`Rastro fantasma añadido. ${l.replace(/chords/g,"acordes")}.`,(m,l)=>`Rastro fantasma adicionado. ${l.replace(/chords/g,"acordes")}.`],
 [/^Matched (\d+) of (\d+) chart notes\. Styled (\d+) notes\. Added (\d+) press actions and (\d+) miss actions\.$/,"Coinciden $1 de $2 notas del chart. $3 notas con nuevo estilo. Se añadieron $4 acciones al pulsar y $5 al fallar.","Combinaram $1 de $2 notas do chart. $3 notas com novo estilo. Foram adicionadas $4 ações ao acertar e $5 ao errar."],
 [/^Animation (\d+)$/,"Animación $1","Animação $1"],[/^Object (\d+): (.+) \((\d+) animations\)$/,"Objeto $1: $2 ($3 animaciones)","Objeto $1: $2 ($3 animações)"],
 [/^Created 4 miss packs and (\d+) combined packs\. Miss animation added to (\d+) player notes\.$/,"Se crearon 4 packs de fallo y $1 packs combinados. Animación de fallo añadida a $2 notas del jugador.","Foram criados 4 packs de erro e $1 packs combinados. Animação de erro adicionada a $2 notas do jogador."],
